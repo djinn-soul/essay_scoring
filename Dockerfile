@@ -20,6 +20,7 @@ COPY pyproject.toml uv.lock ./
 
 # Install everything except torch/torchvision (their CDN is unreachable inside Docker)
 RUN uv sync --frozen --no-cache --extra ${TORCH_VARIANT} \
+    --group dev \
     --no-install-package torch \
     --no-install-package torchvision
 

@@ -37,6 +37,12 @@ dependencies = [
 cpu  = ["torch>=2.0", "torchvision>=0.15"]
 cuda = ["torch>=2.0", "torchvision>=0.15"]
 
+[dependency-groups]
+dev = [
+    "pytest>=8.3.5",
+    "pytest-cov>=5.0.0",
+]
+
 [tool.uv.sources]
 torch = [
     { index = "pytorch-cpu",  marker = "extra == 'cpu'"                    },
@@ -80,3 +86,7 @@ ignore = [
 [tool.ruff.format]
 quote-style = "double"
 line-ending = "lf"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--cov=essay_scoring --cov=main --cov=score --cov-report=term-missing --cov-fail-under=100"

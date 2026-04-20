@@ -1,0 +1,54 @@
+"""Runtime dependency loading for essay scoring."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from importlib import import_module
+from typing import Any, Callable
+
+
+@dataclass(slots=True)
+class ScoringRuntime:
+    """Container for runtime-loaded scoring dependencies."""
+
+    amr_calculator: Any
+    keyword_matcher_class: type
+    score_pos: Callable[[str, str], float]
+    semantic_model: Any
+    semantic_similarity_class: type
+    settings: Any
+    similarity_calculator_class: type
+    similarity_config: Any
+    single_pair_analysis_input_class: type
+    run_single_pair_text_analysis: Callable[[Any], Any]
+
+
+def _load_module(module_name: str) -> Any:
+    """Import and return a module by name."""
+
+    return import_module(module_name)
+
+
+def load_scoring_runtime() -> ScoringRuntime:
+    """Load the legacy scoring dependencies lazily."""
+
+    app_types_module = _load_module("app_types")
+    keyword_matcher_module = _load_module("keyword_matcher")
+    keyword_similarity_module = _load_module("key_word_match")
+    pos_score_module = _load_module("pos_score")
+    semantic_match_module = _load_module("semantic_match")
+    settings_module = _load_module("settings")
+    text_features_module = _load_module("text_features")
+
+    return ScoringRuntime(
+        amr_calculator=settings_module.amr_calculator,
+        keyword_matcher_class=keyword_matcher_module.KeywordMatcher,
+        score_pos=pos_score_module.score_pos,
+        semantic_model=settings_module.semantic_model,
+        semantic_similarity_class=semantic_match_module.SemanticCosineSimilarity,
+        settings=settings_module.settings,
+        similarity_calculator_class=keyword_similarity_module.SimilarityCalculator,
+        similarity_config=settings_module.similarity_config,
+        single_pair_analysis_input_class=app_types_module.SinglePairAnalysisInput,
+        run_single_pair_text_analysis=text_features_module.run_single_pair_text_analysis,
+    )
