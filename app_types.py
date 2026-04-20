@@ -461,6 +461,18 @@ class MatcherScores(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class AMRScores(BaseModel):
+    """Similarity scores derived from AMR (Abstract Meaning Representation) graph comparison."""
+
+    smatch_fscore: Optional[float] = Field(default=None, description="Smatch F-score between AMR graphs.")
+    smatch_precision: Optional[float] = Field(default=None, description="Smatch precision.")
+    smatch_recall: Optional[float] = Field(default=None, description="Smatch recall.")
+    concept_jaccard: Optional[float] = Field(default=None, description="Jaccard similarity of AMR concepts.")
+    named_entity_jaccard: Optional[float] = Field(default=None, description="Jaccard similarity of named entities.")
+    negation_jaccard: Optional[float] = Field(default=None, description="Agreement on negation presence.")
+    root_similarity: Optional[float] = Field(default=None, description="Whether root concepts match (0 or 1).")
+
+
 class EssayScores(BaseModel):
     """
     The main data model for aggregating all calculated scores for an essay.
@@ -486,4 +498,8 @@ class EssayScores(BaseModel):
     pos_score: Optional[float] = Field(
         default=0.0,
         description="Score based on Part-of-Speech (POS) tag patterns or similarity, if calculated.",
+    )
+    amr_scores: Optional[AMRScores] = Field(
+        default=None,
+        description="AMR graph-based similarity scores. None if AMR is disabled or model not loaded.",
     )

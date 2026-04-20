@@ -50,20 +50,6 @@ except ImportError:
 logger = logging.getLogger(__name__)
 
 MAX_TEXT_SAMPLE_LENGTH = 100
-try:
-    # IMPORTANT: The model_dir path below is currently hardcoded.
-    # Users should modify this path to point to their downloaded amrlib model directory.
-    STOG_MODEL = amrlib.load_stog_model(
-        model_dir="/mnt/e/Machine_learning/NLP-Revise/essay_grading/model_parse_xfm_bart_base-v0_1_0",  # Example path
-        device="cpu",  # Default to CPU, can be changed if GPU is available
-    )
-    logger.info("Default AMR StoG model loaded successfully.")
-except Exception:
-    logger.exception(
-        "Failed to load default AMR StoG model. "
-        "AMRSimilarityCalculator may not work unless a model is provided at instantiation.",
-    )
-    STOG_MODEL = None
 
 
 # Placeholder concept used when a negation is detected but not associated with a specific concept.

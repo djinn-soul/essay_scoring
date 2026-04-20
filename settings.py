@@ -15,6 +15,7 @@ are intended to be imported and used by other modules in the application.
 
 import logging
 import os
+from pathlib import Path
 
 from sentence_transformers import SentenceTransformer
 
@@ -68,3 +69,21 @@ similarity_config = SimilarityCalculatorConfig()
 app_logger.debug(
     f"Default SimilarityCalculatorConfig initialized: {similarity_config.model_dump_json(indent=2)}",
 )
+
+amr_calculator = None
+if settings.amr.enabled:
+    model_path = settings.amr.model_path
+    if model_path and Path(model_path).exists():
+        try:
+            import amrlib
+            from amr_similarity import AMRSimilarityCalculator
+
+            _stog = amrlib.load_stog_model(model_dir=model_path, device=settings.amr.device)
+            amr_calculator = AMRSimilarityCalculator(stog_model=_stog)
+            app_logger.info(f"AMR model loaded from '{model_path}' on device '{settings.amr.device}'.")
+        except Exception:
+            app_logger.exception("Failed to load AMR model. AMR scoring will be disabled.")
+    else:
+        app_logger.warning(
+            f"AMR enabled but model_path '{model_path}' does not exist. AMR scoring will be disabled.",
+        )

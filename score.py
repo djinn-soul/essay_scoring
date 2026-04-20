@@ -9,12 +9,12 @@ matching, POS-based scoring, and other text feature analyses.
 
 from __future__ import annotations
 
-from app_types import EssayScores, KeywordMatcherConfig, SimilarityMetrics, SinglePairAnalysisResult
+from app_types import AMRScores, EssayScores, KeywordMatcherConfig, SimilarityMetrics, SinglePairAnalysisResult
 from key_word_match import SimilarityCalculator
 from keyword_matcher import KeywordMatcher
 from pos_score import score_pos
 from semantic_match import SemanticCosineSimilarity
-from settings import semantic_model, settings, similarity_config
+from settings import amr_calculator, semantic_model, settings, similarity_config
 from text_features import SinglePairAnalysisInput, run_single_pair_text_analysis
 
 
@@ -76,10 +76,24 @@ def score_essay(essay: str, reference: str) -> EssayScores:
 
     all_similarity_metrics: SimilarityMetrics = general_similarity_calculator.calculate_single_pair(reference, essay)
 
+    amr_scores: AMRScores | None = None
+    if amr_calculator is not None:
+        raw = amr_calculator.calculate_amr_features(reference, essay)
+        amr_scores = AMRScores(
+            smatch_fscore=raw.get("smatch_fscore"),
+            smatch_precision=raw.get("smatch_precision"),
+            smatch_recall=raw.get("smatch_recall"),
+            concept_jaccard=raw.get("concept_jaccard"),
+            named_entity_jaccard=raw.get("named_entity_jaccard"),
+            negation_jaccard=raw.get("negation_jaccard"),
+            root_similarity=raw.get("root_similarity"),
+        )
+
     return EssayScores(
         semantic_score=main_semantic_score,
         similarity_metrics=all_similarity_metrics,
         text_score=detailed_text_analysis_results,
         keyword_matcher=keyword_matching_scores.keywords_matcher_result,
         pos_score=essay_pos_similarity_score,
+        amr_scores=amr_scores,
     )

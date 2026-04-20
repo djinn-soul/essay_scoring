@@ -103,6 +103,14 @@ class SpacyConfig(BaseModel):
         env_prefix = "SPACY_"
 
 
+class AMRConfig(BaseModel):
+    """Configuration for AMR-based similarity scoring."""
+
+    enabled: bool = Field(default=False, description="Enable AMR scoring. Requires model_path to be set.")
+    model_path: str = Field(default="", description="Absolute path to the downloaded amrlib StoG model directory.")
+    device: Literal["cpu", "cuda"] = Field(default="cpu", description="Device to run the AMR parser on.")
+
+
 class Settings(BaseSettings):
     """
     Application settings loaded from environment variables.
@@ -118,6 +126,7 @@ class Settings(BaseSettings):
     app: AppConfig = AppConfig()
     semantic: SemanticConfig = SemanticConfig()
     spacy_config: SpacyConfig = SpacyConfig()
+    amr: AMRConfig = AMRConfig()
     model_config = SettingsConfigDict(
         env_file=None,
         env_file_encoding="utf-8",
