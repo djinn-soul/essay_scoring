@@ -30,7 +30,7 @@ def parse_amr(stog_model: StoG | None, text: str) -> str | None:
         if not sentences:
             logger.warning("No sentences found after splitting input text.")
             return None
-        graphs_penman = stog_model.parse_sents(sentences)
+        graphs_penman = stog_model.parse_sents(sentences, add_metadata=False, disable_progress=True)
         if graphs_penman and graphs_penman[0]:
             return graphs_penman[0]
         logger.warning("AMR parsing did not yield a graph for the first sentence.")

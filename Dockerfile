@@ -7,7 +7,10 @@ ARG TORCH_VARIANT=cpu
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PATH="/app/.venv/bin:$PATH"
+    PATH="/app/.venv/bin:$PATH" \
+    TOKENIZERS_PARALLELISM=false \
+    NLTK_DATA=/usr/local/share/nltk_data \
+    HF_HOME=/app/.cache/huggingface
 
 WORKDIR /app
 
@@ -58,10 +61,10 @@ RUN --mount=type=cache,target=/tmp/torch-wheels \
     uv pip install --python /app/.venv/bin/python \
         "/tmp/torch-wheels/${TORCH_FILE}" "/tmp/torch-wheels/${TV_FILE}"
 
-# Download NLTK corpora
+# Download NLTK corpora into a shared path available to the runtime user.
 RUN python -c "\
 import nltk; \
-[nltk.download(r, quiet=True) for r in [ \
+[nltk.download(r, quiet=True, download_dir='${NLTK_DATA}') for r in [ \
     'punkt', 'punkt_tab', 'stopwords', 'wordnet', 'omw-1.4', \
     'averaged_perceptron_tagger', 'averaged_perceptron_tagger_eng' \
 ]]"
@@ -80,9 +83,13 @@ RUN mkdir -p ${AMR_MODEL_DIR} && \
         'https://github.com/bjascob/amrlib-models/releases/download/parse_xfm_bart_base-v0_1_0/model_parse_xfm_bart_base-v0_1_0.tar.gz', \
         mdata_dir='${AMR_MODEL_DIR}', set_links=False)"
 
+RUN adduser --disabled-password --gecos "" appuser && chown -R appuser /app
+
 COPY . .
 
 ENV APP_ENV=dev \
     AMR__MODEL_PATH=/app/models/amr/model_parse_xfm_bart_base-v0_1_0
+
+USER appuser
 
 CMD ["python", "main.py"]

@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import io
 import logging
+from contextlib import redirect_stderr, redirect_stdout
 from typing import TYPE_CHECKING, Callable
 
-from amrlib.evaluate.smatch_enhanced import compute_smatch
+import amr
+import smatch
+from amrlib.evaluate import smatch_enhanced
 
 from essay_scoring.amr.constants import AMRFeatureResults, NEGATION_PLACEHOLDER, build_empty_amr_results
 from essay_scoring.amr.extractors import get_graph_concepts, get_named_entities, get_negations, get_root_concept, parse_amr
@@ -14,6 +18,35 @@ if TYPE_CHECKING:
     from amrlib.models.StoG import StoG
 
 logger = logging.getLogger(__name__)
+
+
+def _compute_smatch_serial(test_entries: list[str], gold_entries: list[str]) -> tuple[float, float, float]:
+    """Compute smatch in-process to avoid noisy multiprocessing worker output."""
+
+    mum_match = mum_test = mum_gold = 0
+    for pair in zip(test_entries, gold_entries):
+        n1, n2, n3 = smatch_enhanced.match_pair(pair)
+        mum_match += n1
+        mum_test += n2
+        mum_gold += n3
+    return smatch_enhanced.smatch.compute_f(mum_match, mum_test, mum_gold)
+
+
+def _set_smatch_logs(target: io.StringIO) -> tuple[object, object, object, object]:
+    """Redirect low-level AMR/smatch stderr-style globals to an in-memory target."""
+
+    previous = (amr.ERROR_LOG, amr.DEBUG_LOG, smatch.ERROR_LOG, smatch.DEBUG_LOG)
+    amr.ERROR_LOG = target
+    amr.DEBUG_LOG = target
+    smatch.ERROR_LOG = target
+    smatch.DEBUG_LOG = target
+    return previous
+
+
+def _restore_smatch_logs(previous: tuple[object, object, object, object]) -> None:
+    """Restore low-level AMR/smatch log globals after a redirected computation."""
+
+    amr.ERROR_LOG, amr.DEBUG_LOG, smatch.ERROR_LOG, smatch.DEBUG_LOG = previous
 
 
 class AMRSimilarityCalculator:
@@ -54,12 +87,18 @@ class AMRSimilarityCalculator:
         """Populate Smatch precision, recall, and F-score."""
 
         try:
-            precision, recall, f_score = compute_smatch([amr1_penman], [amr2_penman])
+            buffer = io.StringIO()
+            previous_logs = _set_smatch_logs(buffer)
+            with redirect_stdout(buffer), redirect_stderr(buffer):
+                precision, recall, f_score = _compute_smatch_serial([amr1_penman], [amr2_penman])
+            _restore_smatch_logs(previous_logs)
             results["smatch_fscore"] = f_score
             results["smatch_precision"] = precision
             results["smatch_recall"] = recall
             logger.info("Smatch calculated: F=%.4f, P=%.4f, R=%.4f", f_score, precision, recall)
         except Exception:
+            if "previous_logs" in locals():
+                _restore_smatch_logs(previous_logs)
             logger.exception("Smatch calculation failed.")
 
     def _calculate_jaccard(
@@ -107,4 +146,4 @@ class AMRSimilarityCalculator:
             logger.exception("Root similarity calculation failed.")
 
 
-__all__ = ["AMRSimilarityCalculator"]
+__all__ = ["AMRSimilarityCalculator", "_compute_smatch_serial"]

@@ -6,6 +6,8 @@ import logging
 import os
 from pathlib import Path
 
+os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
+
 from sentence_transformers import SentenceTransformer
 
 from essay_scoring.bootstrap.logging_utils import setup_global_logger
@@ -27,6 +29,7 @@ except Exception:  # pragma: no cover
     logging.exception("Failed to setup global logger via `setup_global_logger`. Using basic logging configuration.")
 
 app_logger = logging.getLogger(settings.app.name)
+logging.getLogger("huggingface_hub.file_download").setLevel(logging.ERROR)
 app_logger.info("Application settings loaded successfully for environment: '%s'", settings.env)
 app_logger.debug("Full application settings object: %s", settings.model_dump_json(indent=2))
 

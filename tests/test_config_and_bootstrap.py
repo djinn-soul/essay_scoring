@@ -123,6 +123,7 @@ def test_bootstrap_runtime_success_and_missing_amr(monkeypatch) -> None:
     import amrlib
     import sentence_transformers
 
+    monkeypatch.delenv("TOKENIZERS_PARALLELISM", raising=False)
     monkeypatch.setattr(logging_utils, "setup_global_logger", lambda **kwargs: None)
     monkeypatch.setattr(
         sentence_transformers,
@@ -139,6 +140,8 @@ def test_bootstrap_runtime_success_and_missing_amr(monkeypatch) -> None:
     )
     bootstrap_runtime = importlib.import_module("essay_scoring.bootstrap.runtime")
     bootstrap_runtime = importlib.reload(bootstrap_runtime)
+    assert bootstrap_runtime.os.environ["TOKENIZERS_PARALLELISM"] == "false"
+    assert logging.getLogger("huggingface_hub.file_download").level == logging.ERROR
     assert bootstrap_runtime.semantic_model == {"model_name": "mini", "device": "cpu"}
     assert bootstrap_runtime.amr_calculator is None
 

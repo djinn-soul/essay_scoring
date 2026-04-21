@@ -29,17 +29,34 @@ def test_parse_amr_paths() -> None:
 
     class GoodStoG:
         @staticmethod
-        def parse_sents(sentences: list[str]) -> list[str]:
+        def parse_sents(
+            sentences: list[str],
+            *,
+            add_metadata: bool = True,
+            disable_progress: bool = False,
+        ) -> list[str]:
+            assert add_metadata is False
+            assert disable_progress is True
             return ["(a / alpha)"]
 
     class EmptyStoG:
         @staticmethod
-        def parse_sents(sentences: list[str]) -> list[object]:
+        def parse_sents(
+            sentences: list[str],
+            *,
+            add_metadata: bool = True,
+            disable_progress: bool = False,
+        ) -> list[object]:
             return [None]
 
     class ErrorStoG:
         @staticmethod
-        def parse_sents(sentences: list[str]) -> list[str]:
+        def parse_sents(
+            sentences: list[str],
+            *,
+            add_metadata: bool = True,
+            disable_progress: bool = False,
+        ) -> list[str]:
             raise RuntimeError("boom")
 
     assert amr_extractors.parse_amr(None, "hello") is None
@@ -133,7 +150,7 @@ def test_calculator_and_example_paths(monkeypatch, capsys) -> None:
     assert calculator.calculate_amr_features("a", "b") == amr_package.build_empty_amr_results()
 
     monkeypatch.setattr(amr_calculator_module, "parse_amr", lambda stog_model, text: text)
-    monkeypatch.setattr(amr_calculator_module, "compute_smatch", lambda left, right: (0.1, 0.2, 0.3))
+    monkeypatch.setattr(amr_calculator_module, "_compute_smatch_serial", lambda left, right: (0.1, 0.2, 0.3))
     monkeypatch.setattr(amr_calculator_module, "get_graph_concepts", lambda graph: {"shared", graph})
     monkeypatch.setattr(amr_calculator_module, "get_named_entities", lambda graph: {"entity"} if graph == "left" else {"entity", "other"})
     monkeypatch.setattr(
@@ -153,7 +170,11 @@ def test_calculator_and_example_paths(monkeypatch, capsys) -> None:
     assert success["root_similarity"] == 1.0
 
     smatch_failure = amr_package.build_empty_amr_results()
-    monkeypatch.setattr(amr_calculator_module, "compute_smatch", lambda left, right: (_ for _ in ()).throw(RuntimeError("boom")))
+    monkeypatch.setattr(
+        amr_calculator_module,
+        "_compute_smatch_serial",
+        lambda left, right: (_ for _ in ()).throw(RuntimeError("boom")),
+    )
     calculator._calculate_smatch("left", "right", smatch_failure)
     assert smatch_failure["smatch_fscore"] is None
 
@@ -192,6 +213,36 @@ def test_calculator_and_example_paths(monkeypatch, capsys) -> None:
     calculator._calculate_root_similarity("left", "right", root_failure)
     assert root_failure["root_similarity"] is None
 
+    noisy = amr_package.build_empty_amr_results()
+
+    def noisy_smatch(left, right):
+        print("smatch-noise")
+        return 0.4, 0.5, 0.6
+
+    monkeypatch.setattr(amr_calculator_module, "_compute_smatch_serial", noisy_smatch)
+    calculator._calculate_smatch("left", "right", noisy)
+    assert noisy["smatch_fscore"] == 0.6
+    assert "smatch-noise" not in capsys.readouterr().out
+
+
+def test_compute_smatch_serial_uses_match_pair(monkeypatch) -> None:
+    """The serial smatch helper should aggregate match counts without multiprocessing."""
+
+    observed_pairs: list[tuple[str, str]] = []
+
+    def fake_match_pair(pair: tuple[str, str]) -> tuple[int, int, int]:
+        observed_pairs.append(pair)
+        return 1, 2, 3
+
+    monkeypatch.setattr(amr_calculator_module.smatch_enhanced, "match_pair", fake_match_pair)
+    monkeypatch.setattr(amr_calculator_module.smatch_enhanced.smatch, "compute_f", lambda match, test, gold: (match, test, gold))
+    assert amr_calculator_module._compute_smatch_serial(["left"], ["right"]) == (1, 2, 3)
+    assert observed_pairs == [("left", "right")]
+
+
+def test_amr_example_resolution_paths(monkeypatch, capsys) -> None:
+    """AMR example helpers should still resolve calculators and print expected status text."""
+
     provided = SimpleNamespace()
     assert amr_example._resolve_amr_calculator(provided) is provided
 
@@ -212,3 +263,15 @@ def test_calculator_and_example_paths(monkeypatch, capsys) -> None:
     assert len(example_results) == len(amr_example.EXAMPLE_TEXT_PAIRS)
     assert example_results[0]["scores"] == {"root_similarity": 1.0}
     assert "completed" in capsys.readouterr().out
+
+
+def test_smatch_log_redirect_helpers() -> None:
+    """Low-level AMR/smatch log globals should be restorable after redirection."""
+
+    original = (amr_calculator_module.amr.ERROR_LOG, amr_calculator_module.amr.DEBUG_LOG)
+    buffer = amr_calculator_module.io.StringIO()
+    previous = amr_calculator_module._set_smatch_logs(buffer)
+    assert amr_calculator_module.amr.ERROR_LOG is buffer
+    assert amr_calculator_module.smatch.ERROR_LOG is buffer
+    amr_calculator_module._restore_smatch_logs(previous)
+    assert (amr_calculator_module.amr.ERROR_LOG, amr_calculator_module.amr.DEBUG_LOG) == original
