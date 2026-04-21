@@ -15,22 +15,22 @@ def test_load_module_imports_named_module() -> None:
     assert module.__name__ == "math"
 
 
-def test_load_scoring_runtime_collects_legacy_dependencies(monkeypatch) -> None:
-    """The runtime loader should gather the expected objects from legacy modules."""
+def test_load_scoring_runtime_collects_packaged_dependencies(monkeypatch) -> None:
+    """The runtime loader should gather the expected objects from packaged modules."""
 
     fake_modules = {
         "essay_scoring.models": SimpleNamespace(SinglePairAnalysisInput="input-class"),
         "essay_scoring.features.keyword_matcher": SimpleNamespace(KeywordMatcher="keyword-matcher"),
-        "legacy.key_word_match": SimpleNamespace(SimilarityCalculator="similarity-calculator"),
+        "essay_scoring.classic_similarity": SimpleNamespace(SimilarityCalculator="similarity-calculator"),
         "essay_scoring.features.pos_score": SimpleNamespace(score_pos="pos-score"),
-        "legacy.semantic_match": SimpleNamespace(SemanticCosineSimilarity="semantic-similarity"),
+        "essay_scoring.semantic": SimpleNamespace(SemanticCosineSimilarity="semantic-similarity"),
         "essay_scoring.bootstrap.runtime": SimpleNamespace(
             amr_calculator="amr-calculator",
             semantic_model="semantic-model",
             settings="settings-object",
             similarity_config="similarity-config",
         ),
-        "legacy.text_features": SimpleNamespace(run_single_pair_text_analysis="text-analysis"),
+        "essay_scoring.text_analysis": SimpleNamespace(run_single_pair_text_analysis="text-analysis"),
     }
 
     monkeypatch.setattr(

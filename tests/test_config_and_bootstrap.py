@@ -118,7 +118,9 @@ def test_bootstrap_runtime_success_and_missing_amr(monkeypatch) -> None:
     """Bootstrap runtime should initialize semantic state and tolerate missing AMR paths."""
 
     import essay_scoring.bootstrap.logging_utils as logging_utils
+    import essay_scoring.amr as amr_package
     import essay_scoring.config as config_package
+    import amrlib
     import sentence_transformers
 
     monkeypatch.setattr(logging_utils, "setup_global_logger", lambda **kwargs: None)
@@ -149,3 +151,18 @@ def test_bootstrap_runtime_success_and_missing_amr(monkeypatch) -> None:
     )
     bootstrap_runtime = importlib.reload(bootstrap_runtime)
     assert bootstrap_runtime.amr_calculator is None
+
+    model_dir = Path.cwd()
+    monkeypatch.setattr(amrlib, "load_stog_model", lambda model_dir, device=None: {"model_dir": model_dir, "device": device})
+    monkeypatch.setattr(amr_package, "AMRSimilarityCalculator", lambda stog_model: {"stog_model": stog_model})
+    config_package.settings = SimpleNamespace(
+        app=SimpleNamespace(name="TestApp", log_level="INFO"),
+        env="dev",
+        semantic=SimpleNamespace(model_name="mini", device="cpu"),
+        amr=SimpleNamespace(enabled=True, model_path=str(model_dir), device="cpu"),
+        model_dump_json=lambda indent=2: "{}",
+    )
+    bootstrap_runtime = importlib.reload(bootstrap_runtime)
+    assert bootstrap_runtime.amr_calculator == {
+        "stog_model": {"model_dir": str(model_dir), "device": "cpu"},
+    }

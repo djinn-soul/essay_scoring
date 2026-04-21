@@ -33,11 +33,11 @@ def load_scoring_runtime() -> ScoringRuntime:
     """Load the legacy scoring dependencies lazily."""
 
     keyword_matcher_module = _load_module("essay_scoring.features.keyword_matcher")
-    keyword_similarity_module = _load_module("legacy.key_word_match")
+    keyword_similarity_module = _load_module("essay_scoring.classic_similarity")
     pos_score_module = _load_module("essay_scoring.features.pos_score")
-    semantic_match_module = _load_module("legacy.semantic_match")
+    semantic_match_module = _load_module("essay_scoring.semantic")
     settings_module = _load_module("essay_scoring.bootstrap.runtime")
-    text_features_module = _load_module("legacy.text_features")
+    text_features_module = _load_module("essay_scoring.text_analysis")
     models_module = _load_module("essay_scoring.models")
 
     return ScoringRuntime(

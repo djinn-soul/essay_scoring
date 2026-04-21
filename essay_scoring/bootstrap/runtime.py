@@ -57,7 +57,7 @@ if settings.amr.enabled:
     if model_path and Path(model_path).exists():
         try:
             import amrlib
-            from legacy.amr_similarity import AMRSimilarityCalculator
+            from essay_scoring.amr import AMRSimilarityCalculator
 
             stog_model = amrlib.load_stog_model(model_dir=model_path, device=settings.amr.device)
             amr_calculator = AMRSimilarityCalculator(stog_model=stog_model)
