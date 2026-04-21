@@ -4,7 +4,13 @@ from __future__ import annotations
 
 import importlib
 
-from app_types import EssayScores, GraphSimilarityOutput, KeywordMatcherScore, SimilarityMetrics, SinglePairAnalysisResult
+from essay_scoring.models import (
+    EssayScores,
+    GraphSimilarityOutput,
+    KeywordMatcherScore,
+    SimilarityMetrics,
+    SinglePairAnalysisResult,
+)
 
 
 def build_scores() -> EssayScores:

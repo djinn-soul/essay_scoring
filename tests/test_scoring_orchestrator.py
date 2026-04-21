@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from app_types import KeywordMatcherScore, MatcherScores, SimilarityMetrics, SinglePairAnalysisResult
+from essay_scoring.models import KeywordMatcherScore, MatcherScores, SimilarityMetrics, SinglePairAnalysisResult
 from essay_scoring.scoring.orchestrator import score_essay
 from essay_scoring.scoring.runtime import ScoringRuntime
 

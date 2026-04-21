@@ -32,13 +32,13 @@ def _load_module(module_name: str) -> Any:
 def load_scoring_runtime() -> ScoringRuntime:
     """Load the legacy scoring dependencies lazily."""
 
-    app_types_module = _load_module("app_types")
-    keyword_matcher_module = _load_module("keyword_matcher")
-    keyword_similarity_module = _load_module("key_word_match")
-    pos_score_module = _load_module("pos_score")
-    semantic_match_module = _load_module("semantic_match")
-    settings_module = _load_module("settings")
-    text_features_module = _load_module("text_features")
+    keyword_matcher_module = _load_module("essay_scoring.features.keyword_matcher")
+    keyword_similarity_module = _load_module("legacy.key_word_match")
+    pos_score_module = _load_module("essay_scoring.features.pos_score")
+    semantic_match_module = _load_module("legacy.semantic_match")
+    settings_module = _load_module("essay_scoring.bootstrap.runtime")
+    text_features_module = _load_module("legacy.text_features")
+    models_module = _load_module("essay_scoring.models")
 
     return ScoringRuntime(
         amr_calculator=settings_module.amr_calculator,
@@ -49,6 +49,6 @@ def load_scoring_runtime() -> ScoringRuntime:
         settings=settings_module.settings,
         similarity_calculator_class=keyword_similarity_module.SimilarityCalculator,
         similarity_config=settings_module.similarity_config,
-        single_pair_analysis_input_class=app_types_module.SinglePairAnalysisInput,
+        single_pair_analysis_input_class=models_module.SinglePairAnalysisInput,
         run_single_pair_text_analysis=text_features_module.run_single_pair_text_analysis,
     )

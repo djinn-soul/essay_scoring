@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 
-from app_types import AMRScores, EssayScores, KeywordMatcherConfig, SimilarityMetrics, SinglePairAnalysisResult
+from essay_scoring.models import AMRScores, EssayScores, KeywordMatcherConfig, SimilarityMetrics, SinglePairAnalysisResult
 from essay_scoring.scoring.runtime import ScoringRuntime, load_scoring_runtime
 
 

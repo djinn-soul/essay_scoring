@@ -53,7 +53,7 @@ from similarity.metric_lcs import MetricLCS
 from similarity.normalized_levenshtein import NormalizedLevenshtein
 from similarity.qgram import QGram
 
-from app_types import SimilarityCalculatorConfig, SimilarityMetrics, TfidfConfig
+from essay_scoring.models import SimilarityCalculatorConfig, SimilarityMetrics, TfidfConfig
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Sequence

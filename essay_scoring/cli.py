@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 
-from app_types import EssayScores
+from essay_scoring.models import EssayScores
 from essay_scoring.scoring.orchestrator import score_essay
 
 DEFAULT_ESSAY = "This is a sample essay text."

@@ -45,7 +45,7 @@ from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
 from sklearn.metrics import silhouette_samples
 from sklearn.metrics.pairwise import cosine_similarity
 
-from app_types import (
+from essay_scoring.models import (
     CharEqualityScore,
     GraphSimilarityOutput,
     OverlapCoefficient,
