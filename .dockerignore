@@ -1,0 +1,12 @@
+.git/
+.gitignore
+.venv/
+.vscode/
+.serena/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pre-commit-config.yaml
+.python-version
+*.md
+*.env

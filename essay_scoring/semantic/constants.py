@@ -1,0 +1,31 @@
+"""Constants for semantic similarity scoring."""
+
+from __future__ import annotations
+
+import os
+
+DEFAULT_DISTANCE_THRESHOLD = 0.5
+GOOD_SIMILARITY_SCORE = float(os.getenv("GOOD_SIMILARITY_SCORE", "0.7"))
+BAD_SIMILARITY_SCORE = float(os.getenv("BAD_SIMILARITY_SCORE", "0.3"))
+
+METRIC_COSINE = "cosine"
+METRIC_EUCLIDEAN = "euclidean"
+METRIC_MANHATTAN = "manhattan"
+
+ALLOWED_METRICS_MAP: dict[str, str] = {
+    METRIC_COSINE: METRIC_COSINE,
+    METRIC_EUCLIDEAN: METRIC_EUCLIDEAN,
+    METRIC_MANHATTAN: METRIC_MANHATTAN,
+}
+ALL_METRIC_KEYS: set[str] = set(ALLOWED_METRICS_MAP.values())
+
+__all__ = [
+    "ALLOWED_METRICS_MAP",
+    "ALL_METRIC_KEYS",
+    "BAD_SIMILARITY_SCORE",
+    "DEFAULT_DISTANCE_THRESHOLD",
+    "GOOD_SIMILARITY_SCORE",
+    "METRIC_COSINE",
+    "METRIC_EUCLIDEAN",
+    "METRIC_MANHATTAN",
+]

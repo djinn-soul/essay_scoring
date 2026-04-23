@@ -16,3 +16,8 @@ spacy_config:
   model_name: "en_core_web_md"
   batch_size: 16
   device: "cpu"
+
+amr:
+  enabled: true
+  model_path: "/app/models/amr/model_parse_xfm_bart_base-v0_1_0"
+  device: "cpu"
