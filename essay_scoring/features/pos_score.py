@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import logging
 from timeit import default_timer as timer
 
 import nltk
 
 from essay_scoring.config import spacy_model
 
+logger = logging.getLogger(__name__)
 nlp = spacy_model
 SIMILARITY_THRESHOLD = 0.3
 TRIPLET_LENGTH = 3
@@ -18,14 +20,14 @@ def extract_pos_combinations(text: str) -> list[list[str]]:
     """Tokenize text into sentences and extract supported POS combinations."""
 
     if not nlp:
-        print("SpaCy model ('nlp') not available. POS combination extraction skipped.")
+        logger.warning("SpaCy model ('nlp') not available. POS combination extraction skipped.")
         return []
 
     lower_text = text.lower()
     try:
         sentences = nltk.sent_tokenize(lower_text)
     except Exception as exc:
-        print(f"NLTK sentence tokenization error: {exc}. Falling back to splitting by periods.")
+        logger.warning("NLTK sentence tokenization error: %s. Falling back to splitting by periods.", exc)
         sentences = [sentence.strip() for sentence in lower_text.split(".") if sentence.strip()]
 
     return pos_combinations(sentences)
@@ -102,7 +104,7 @@ def _match_triplet_with_logging(model_combo: list[str], cand_combo: list[str], i
         sim_noun = nlp(noun_m).similarity(nlp(noun_c)) if nlp else 0.0
     except Exception:
         sim_verb = sim_noun = 0.0
-    print(f"[Triplet] Model combo {i} vs Cand combo {j} -> VerbSim={sim_verb:.3f}, NounSim={sim_noun:.3f}")
+    logger.debug("[Triplet] Model combo %s vs Cand combo %s -> VerbSim=%.3f, NounSim=%.3f", i, j, sim_verb, sim_noun)
     return match_triplet((pronoun_m, verb_m, noun_m), (pronoun_c, verb_c, noun_c))
 
 
@@ -115,7 +117,7 @@ def _match_duplet_with_logging(model_combo: list[str], cand_combo: list[str], i:
         sim_second = nlp(elem2_m).similarity(nlp(elem2_c)) if nlp else 0.0
     except Exception:
         sim_second = 0.0
-    print(f"[Duplet]  Model combo {i} vs Cand combo {j} -> SecondElSim={sim_second:.3f}")
+    logger.debug("[Duplet] Model combo %s vs Cand combo %s -> SecondElSim=%.3f", i, j, sim_second)
     return match_duplet(elem1_m, elem2_m, elem1_c, elem2_c)
 
 
@@ -146,10 +148,10 @@ def score_pos(model_text: str, candidate_text: str) -> float:
     """Score two texts by POS-pattern overlap."""
 
     start = timer()
-    print("Extracting POS combinations...")
+    logger.info("Extracting POS combinations...")
     model_combos = extract_pos_combinations(model_text)
     cand_combos = extract_pos_combinations(candidate_text)
-    print("Calculating POS overlap and logging each comparison...")
+    logger.info("Calculating POS overlap and logging each comparison...")
     score = calculate_pos_overlap(model_combos, cand_combos)
-    print(f"POS score computed in {timer() - start:.4f}s -> final score={score:.3f}")
+    logger.info("POS score computed in %.4fs -> final score=%.3f", timer() - start, score)
     return score

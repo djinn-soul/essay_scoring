@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import logging
+
 import pytest
 
 import essay_scoring.features as feature_exports
@@ -107,7 +109,7 @@ def test_nltk_resource_setup_downloads_missing_items(monkeypatch) -> None:
     assert downloaded == [nltk_setup.REQUIRED_RESOURCES[1][0]]
 
 
-def test_pos_feature_helpers_cover_core_paths(monkeypatch, capsys) -> None:
+def test_pos_feature_helpers_cover_core_paths(monkeypatch, caplog) -> None:
     """POS feature helpers should handle happy-path, fallback, and error scenarios."""
 
     class FakeToken:
@@ -137,8 +139,10 @@ def test_pos_feature_helpers_cover_core_paths(monkeypatch, capsys) -> None:
         return FakeVector(sentence)
 
     monkeypatch.setattr(pos_score, "nlp", None)
-    assert pos_score.extract_pos_combinations("Any text") == []
-    assert "SpaCy model ('nlp') not available" in capsys.readouterr().out
+    with caplog.at_level(logging.WARNING):
+        assert pos_score.extract_pos_combinations("Any text") == []
+    assert "SpaCy model ('nlp') not available" in caplog.text
+    caplog.clear()
 
     monkeypatch.setattr(pos_score, "nlp", fake_nlp)
     monkeypatch.setattr(pos_score.nltk, "sent_tokenize", lambda text: ["john runs", "john apple", "john runs apple"])
@@ -149,8 +153,10 @@ def test_pos_feature_helpers_cover_core_paths(monkeypatch, capsys) -> None:
     ]
 
     monkeypatch.setattr(pos_score.nltk, "sent_tokenize", lambda text: (_ for _ in ()).throw(RuntimeError("bad split")))
-    assert pos_score.extract_pos_combinations("john runs. john apple") == [["john", "runs"], ["john", "apple"]]
-    assert "Falling back to splitting by periods" in capsys.readouterr().out
+    with caplog.at_level(logging.WARNING):
+        assert pos_score.extract_pos_combinations("john runs. john apple") == [["john", "runs"], ["john", "apple"]]
+    assert "Falling back to splitting by periods" in caplog.text
+    caplog.clear()
 
     monkeypatch.setattr(pos_score, "nlp", fake_nlp)
     assert pos_score.pos_combinations(["john runs", "john apple", "john runs apple"]) == [
@@ -173,13 +179,14 @@ def test_pos_feature_helpers_cover_core_paths(monkeypatch, capsys) -> None:
 
     monkeypatch.setattr(pos_score, "extract_pos_combinations", lambda text: [["john", "runs"]] if text == "model" else [["john", "runs"]])
     monkeypatch.setattr(pos_score, "calculate_pos_overlap", lambda model, candidate: 0.5)
-    assert pos_score.score_pos("model", "candidate") == 0.5
-    output = capsys.readouterr().out
-    assert "Extracting POS combinations..." in output
-    assert "POS score computed in" in output
+    with caplog.at_level(logging.INFO):
+        assert pos_score.score_pos("model", "candidate") == 0.5
+    assert "Extracting POS combinations..." in caplog.text
+    assert "Calculating POS overlap and logging each comparison..." in caplog.text
+    assert "POS score computed in" in caplog.text
 
 
-def test_pos_internal_logging_helpers(monkeypatch, capsys) -> None:
+def test_pos_internal_logging_helpers(monkeypatch, caplog) -> None:
     """Internal logging helpers should report similarities and handle exceptions."""
 
     class FakeVector:
@@ -195,11 +202,11 @@ def test_pos_internal_logging_helpers(monkeypatch, capsys) -> None:
     monkeypatch.setattr(pos_score, "match_triplet", lambda a, b: True)
     monkeypatch.setattr(pos_score, "match_duplet", lambda *args: False)
 
-    assert pos_score._match_triplet_with_logging(["john", "run", "apple"], ["john", "rest", "ant"], 1, 2) is True
-    assert pos_score._match_duplet_with_logging(["john", "run"], ["john", "rest"], 3, 4) is False
-    output = capsys.readouterr().out
-    assert "[Triplet] Model combo 1 vs Cand combo 2" in output
-    assert "[Duplet]  Model combo 3 vs Cand combo 4" in output
+    with caplog.at_level(logging.DEBUG):
+        assert pos_score._match_triplet_with_logging(["john", "run", "apple"], ["john", "rest", "ant"], 1, 2) is True
+        assert pos_score._match_duplet_with_logging(["john", "run"], ["john", "rest"], 3, 4) is False
+    assert "[Triplet] Model combo 1 vs Cand combo 2" in caplog.text
+    assert "[Duplet] Model combo 3 vs Cand combo 4" in caplog.text
 
     assert pos_score._match_triplet_with_logging(["john", "boom", "apple"], ["john", "rest", "ant"], 5, 6) is True
     assert pos_score._match_duplet_with_logging(["john", "boom"], ["john", "rest"], 7, 8) is False

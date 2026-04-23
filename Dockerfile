@@ -92,4 +92,4 @@ ENV APP_ENV=dev \
 
 USER appuser
 
-CMD ["python", "main.py"]
+CMD ["/app/.venv/bin/python", "main.py"]
