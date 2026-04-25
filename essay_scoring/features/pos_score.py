@@ -71,13 +71,12 @@ def match_triplet(triplet_a: tuple[str, str, str], triplet_b: tuple[str, str, st
     if pronoun_a == pronoun_b and verb_a == verb_b and noun_a == noun_b:
         return True
 
-    try:
-        sim_verb = nlp(verb_a).similarity(nlp(verb_b))
-        sim_noun = nlp(noun_a).similarity(nlp(noun_b))
-    except Exception:
+    sim_verb = _calculate_similarity(verb_a, verb_b)
+    sim_noun = _calculate_similarity(noun_a, noun_b)
+    if sim_verb is None or sim_noun is None:
         return False
 
-    return pronoun_a == pronoun_b and sim_verb > SIMILARITY_THRESHOLD and sim_noun > SIMILARITY_THRESHOLD
+    return _triplet_matches(pronoun_a, pronoun_b, sim_verb, sim_noun)
 
 
 def match_duplet(elem1_a: str, elem2_a: str, elem1_b: str, elem2_b: str) -> bool:
@@ -86,39 +85,71 @@ def match_duplet(elem1_a: str, elem2_a: str, elem1_b: str, elem2_b: str) -> bool
     if elem1_a == elem1_b and elem2_a == elem2_b:
         return True
 
-    try:
-        sim_second = nlp(elem2_a).similarity(nlp(elem2_b))
-    except Exception:
+    sim_second = _calculate_similarity(elem2_a, elem2_b)
+    if sim_second is None:
         return False
+
+    return _duplet_matches(elem1_a, elem1_b, sim_second)
+
+
+def _calculate_similarity(left: str, right: str) -> float | None:
+    """Calculate a spaCy vector similarity for two short text fragments."""
+
+    if not nlp:
+        return None
+    try:
+        return nlp(left).similarity(nlp(right))
+    except Exception:
+        return None
+
+
+def _triplet_matches(pronoun_a: str, pronoun_b: str, sim_verb: float, sim_noun: float) -> bool:
+    """Return whether a triplet comparison passes the configured threshold."""
+
+    return pronoun_a == pronoun_b and sim_verb > SIMILARITY_THRESHOLD and sim_noun > SIMILARITY_THRESHOLD
+
+
+def _duplet_matches(elem1_a: str, elem1_b: str, sim_second: float) -> bool:
+    """Return whether a duplet comparison passes the configured threshold."""
 
     return elem1_a == elem1_b and sim_second > SIMILARITY_THRESHOLD
 
 
 def _match_triplet_with_logging(model_combo: list[str], cand_combo: list[str], i: int, j: int) -> bool:
-    """Log triplet similarity and delegate to `match_triplet`."""
+    """Log triplet similarity and return the match result."""
 
     pronoun_m, verb_m, noun_m = model_combo
     pronoun_c, verb_c, noun_c = cand_combo
-    try:
-        sim_verb = nlp(verb_m).similarity(nlp(verb_c)) if nlp else 0.0
-        sim_noun = nlp(noun_m).similarity(nlp(noun_c)) if nlp else 0.0
-    except Exception:
-        sim_verb = sim_noun = 0.0
+    if pronoun_m == pronoun_c and verb_m == verb_c and noun_m == noun_c:
+        logger.debug("[Triplet] Model combo %s vs Cand combo %s -> exact match", i, j)
+        return True
+
+    sim_verb = _calculate_similarity(verb_m, verb_c)
+    sim_noun = _calculate_similarity(noun_m, noun_c)
+    if sim_verb is None or sim_noun is None:
+        logger.debug("[Triplet] Model combo %s vs Cand combo %s -> similarity unavailable", i, j)
+        return False
+
     logger.debug("[Triplet] Model combo %s vs Cand combo %s -> VerbSim=%.3f, NounSim=%.3f", i, j, sim_verb, sim_noun)
-    return match_triplet((pronoun_m, verb_m, noun_m), (pronoun_c, verb_c, noun_c))
+    return _triplet_matches(pronoun_m, pronoun_c, sim_verb, sim_noun)
 
 
 def _match_duplet_with_logging(model_combo: list[str], cand_combo: list[str], i: int, j: int) -> bool:
-    """Log duplet similarity and delegate to `match_duplet`."""
+    """Log duplet similarity and return the match result."""
 
     elem1_m, elem2_m = model_combo
     elem1_c, elem2_c = cand_combo
-    try:
-        sim_second = nlp(elem2_m).similarity(nlp(elem2_c)) if nlp else 0.0
-    except Exception:
-        sim_second = 0.0
+    if elem1_m == elem1_c and elem2_m == elem2_c:
+        logger.debug("[Duplet] Model combo %s vs Cand combo %s -> exact match", i, j)
+        return True
+
+    sim_second = _calculate_similarity(elem2_m, elem2_c)
+    if sim_second is None:
+        logger.debug("[Duplet] Model combo %s vs Cand combo %s -> similarity unavailable", i, j)
+        return False
+
     logger.debug("[Duplet] Model combo %s vs Cand combo %s -> SecondElSim=%.3f", i, j, sim_second)
-    return match_duplet(elem1_m, elem2_m, elem1_c, elem2_c)
+    return _duplet_matches(elem1_m, elem1_c, sim_second)
 
 
 def calculate_pos_overlap(model_list: list[list[str]], cand_list: list[list[str]]) -> float:

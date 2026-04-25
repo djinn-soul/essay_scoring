@@ -48,6 +48,46 @@ def _load_yaml_config(effective_env: str, project_root: Path) -> dict:
     return file_config
 
 
+def _resolve_amr_model_path(model_path: str, project_root: Path) -> str:
+    """Resolve AMR model paths across local and Docker environments."""
+
+    if not model_path:
+        return model_path
+
+    docker_prefix = "/app/"
+    normalized_model_path = model_path.replace("\\", "/")
+    if normalized_model_path.startswith(docker_prefix):
+        relative_to_app = normalized_model_path.removeprefix(docker_prefix)
+        local_candidate = (project_root / Path(relative_to_app)).resolve()
+        if local_candidate.exists():
+            return str(local_candidate)
+        return str(local_candidate)
+
+    configured_path = Path(model_path)
+    if not configured_path.is_absolute():
+        local_candidate = (project_root / configured_path).resolve()
+        if local_candidate.exists():
+            return str(local_candidate)
+        return str(local_candidate)
+
+    if configured_path.exists():
+        return str(configured_path.resolve())
+
+    return model_path
+
+
+def _normalize_file_config(file_config: dict, project_root: Path) -> dict:
+    """Normalize file-based config values that should be environment-aware."""
+
+    normalized_config = file_config.copy()
+    amr_config = normalized_config.get("amr")
+    if isinstance(amr_config, dict) and isinstance(amr_config.get("model_path"), str):
+        normalized_amr_config = amr_config.copy()
+        normalized_amr_config["model_path"] = _resolve_amr_model_path(normalized_amr_config["model_path"], project_root)
+        normalized_config["amr"] = normalized_amr_config
+    return normalized_config
+
+
 def _validate_and_log_env_settings(settings: Settings, effective_env: str, file_config: dict) -> None:
     """Log whether the resulting settings match the requested environment."""
 
@@ -82,7 +122,7 @@ def get_settings() -> Settings:
     project_root = Path(__file__).resolve().parents[2]
 
     _load_env_file(effective_env, project_root)
-    file_config = _load_yaml_config(effective_env, project_root)
+    file_config = _normalize_file_config(_load_yaml_config(effective_env, project_root), project_root)
 
     try:
         init_data = file_config.copy()

@@ -78,39 +78,13 @@ def test_graph_helpers(monkeypatch) -> None:
 
     assert ta_graph.build_graph_efficiently(WordVectorCreationResult()) .number_of_nodes()== 0
 
-    class MemoryMatrix:
-        @property
-        def T(self) -> object:
-            class DenseFailure:
-                @staticmethod
-                def toarray() -> np.ndarray:
-                    raise MemoryError()
-
-            return DenseFailure()
-
-    assert ta_graph.build_graph_efficiently(SimpleNamespace(word_matrix_csr_scipy=MemoryMatrix(), words_vocabulary=["alpha"])).number_of_nodes() == 0
-
-    class EmptyMatrix:
-        @property
-        def T(self) -> object:
-            class EmptyDenseMatrix:
-                @staticmethod
-                def toarray() -> np.ndarray:
-                    return np.array([])
-
-            return EmptyDenseMatrix()
-
-    assert ta_graph.build_graph_efficiently(SimpleNamespace(word_matrix_csr_scipy=EmptyMatrix(), words_vocabulary=["alpha"])).number_of_nodes() == 0
+    monkeypatch.setattr(ta_graph, "cosine_similarity", lambda matrix: (_ for _ in ()).throw(MemoryError()))
+    assert ta_graph.build_graph_efficiently(SimpleNamespace(word_matrix_csr_scipy=csr_matrix([[1.0]]), words_vocabulary=["alpha"])).number_of_nodes() == 0
 
     class GoodMatrix:
         @property
         def T(self) -> object:
-            class DenseMatrix:
-                @staticmethod
-                def toarray() -> np.ndarray:
-                    return np.array([[1.0, 0.0], [0.5, 1.0]])
-
-            return DenseMatrix()
+            return "sparse-transpose"
 
     monkeypatch.setattr(ta_graph, "cosine_similarity", lambda matrix: np.array([[1.0, 0.5], [0.5, 1.0]]))
     graph = ta_graph.build_graph_efficiently(SimpleNamespace(word_matrix_csr_scipy=GoodMatrix(), words_vocabulary=["alpha", "beta"]))

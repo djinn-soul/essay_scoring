@@ -198,15 +198,26 @@ def test_pos_internal_logging_helpers(monkeypatch, caplog) -> None:
                 raise RuntimeError("bad vector")
             return 0.9
 
-    monkeypatch.setattr(pos_score, "nlp", lambda text: FakeVector(text))
-    monkeypatch.setattr(pos_score, "match_triplet", lambda a, b: True)
-    monkeypatch.setattr(pos_score, "match_duplet", lambda *args: False)
+    calls: list[str] = []
+
+    def fake_nlp(text: str) -> FakeVector:
+        calls.append(text)
+        return FakeVector(text)
+
+    monkeypatch.setattr(pos_score, "nlp", fake_nlp)
 
     with caplog.at_level(logging.DEBUG):
+        assert pos_score._match_triplet_with_logging(["john", "run", "apple"], ["john", "run", "apple"], 0, 0) is True
+        assert pos_score._match_duplet_with_logging(["john", "run"], ["john", "run"], 0, 1) is True
         assert pos_score._match_triplet_with_logging(["john", "run", "apple"], ["john", "rest", "ant"], 1, 2) is True
-        assert pos_score._match_duplet_with_logging(["john", "run"], ["john", "rest"], 3, 4) is False
+        assert pos_score._match_duplet_with_logging(["john", "run"], ["john", "rest"], 3, 4) is True
+    assert "exact match" in caplog.text
     assert "[Triplet] Model combo 1 vs Cand combo 2" in caplog.text
     assert "[Duplet] Model combo 3 vs Cand combo 4" in caplog.text
+    assert calls == ["run", "rest", "apple", "ant", "run", "rest"]
 
-    assert pos_score._match_triplet_with_logging(["john", "boom", "apple"], ["john", "rest", "ant"], 5, 6) is True
+    assert pos_score._match_triplet_with_logging(["john", "boom", "apple"], ["john", "rest", "ant"], 5, 6) is False
     assert pos_score._match_duplet_with_logging(["john", "boom"], ["john", "rest"], 7, 8) is False
+
+    monkeypatch.setattr(pos_score, "nlp", None)
+    assert pos_score._calculate_similarity("run", "rest") is None

@@ -56,17 +56,13 @@ def build_graph_efficiently(word_matrix_result: WordVectorCreationResult) -> nx.
     words = word_matrix_result.words_vocabulary
     logger.info("Building graph for %d words...", len(words))
     start_time = time.time()
+
     try:
-        word_vectors: np.ndarray = word_matrix.T.toarray()
+        similarity_matrix = cosine_similarity(word_matrix.T)
     except MemoryError:
-        logger.exception("MemoryError converting sparse matrix to dense for graph building.")
+        logger.exception("MemoryError computing sparse cosine similarities for graph building.")
         return nx.Graph()
 
-    if word_vectors.shape[0] == 0:
-        logger.warning("Word vectors are empty. Returning empty graph.")
-        return nx.Graph()
-
-    similarity_matrix = cosine_similarity(word_vectors)
     graph = nx.Graph()
     graph.add_nodes_from(words)
     for index_a in range(len(words)):

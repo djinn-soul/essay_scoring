@@ -19,5 +19,5 @@ spacy_config:
 
 amr:
   enabled: true
-  model_path: "/app/models/amr/model_parse_xfm_bart_base-v0_1_0"
+  model_path: "./models/amr/model_parse_xfm_bart_base-v0_1_0"
   device: "cpu"

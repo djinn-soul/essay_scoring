@@ -27,12 +27,6 @@ RUN uv sync --frozen --no-cache --extra ${TORCH_VARIANT} \
     --no-install-package torch \
     --no-install-package torchvision
 
-# unidecode is required by amrlib but not declared in its dependencies; install separately
-# (kept out of uv.lock to avoid busting the uv sync cache layer)
-# Wheel pre-downloaded on host because files.pythonhosted.org (Fastly) is unreachable from Docker
-COPY wheels/Unidecode-1.4.0-py3-none-any.whl /tmp/Unidecode-1.4.0-py3-none-any.whl
-RUN uv pip install --python /app/.venv/bin/python /tmp/Unidecode-1.4.0-py3-none-any.whl && rm /tmp/Unidecode-1.4.0-py3-none-any.whl
-
 # Download torch/torchvision wheels directly from download.pytorch.org (avoids blocked R2 CDN)
 # Wheel versions must match uv.lock: torch==2.11.0, torchvision==0.26.0
 # Local filenames use '+' (uv requirement); URL uses '%2B' (percent-encoded for HTTP)
@@ -69,9 +63,6 @@ import nltk; \
     'averaged_perceptron_tagger', 'averaged_perceptron_tagger_eng' \
 ]]"
 
-# Download spaCy model (matches envs/dev.yaml)
-RUN python -m spacy download en_core_web_md
-
 # Pre-cache SentenceTransformer model (matches envs/dev.yaml)
 RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('all-MiniLM-L6-v2')"
 
@@ -85,11 +76,13 @@ RUN mkdir -p ${AMR_MODEL_DIR} && \
 
 RUN adduser --disabled-password --gecos "" appuser && chown -R appuser /app
 
-COPY . .
+COPY --chown=appuser:appuser . .
 
 ENV APP_ENV=dev \
     AMR__MODEL_PATH=/app/models/amr/model_parse_xfm_bart_base-v0_1_0
 
 USER appuser
 
-CMD ["/app/.venv/bin/python", "main.py"]
+EXPOSE 8000
+
+CMD ["/app/.venv/bin/uvicorn", "essay_scoring.api.app:app", "--host", "0.0.0.0", "--port", "8000"]

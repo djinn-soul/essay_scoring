@@ -55,6 +55,61 @@ def test_config_loader_helpers_and_settings(monkeypatch, tmp_path, caplog) -> No
     assert settings.env == "prod"
 
 
+def test_amr_model_path_resolution_handles_local_relative_and_docker_paths(tmp_path) -> None:
+    """AMR model paths should resolve to the local project path in both local and Docker-style configs."""
+
+    from essay_scoring.config import loader
+
+    project_root = tmp_path
+    model_dir = project_root / "models" / "amr" / "model_parse_xfm_bart_base-v0_1_0"
+    model_dir.mkdir(parents=True)
+
+    relative_path = loader._resolve_amr_model_path("./models/amr/model_parse_xfm_bart_base-v0_1_0", project_root)
+    docker_style_path = loader._resolve_amr_model_path("/app/models/amr/model_parse_xfm_bart_base-v0_1_0", project_root)
+    normalized_config = loader._normalize_file_config(
+        {"amr": {"enabled": True, "model_path": "/app/models/amr/model_parse_xfm_bart_base-v0_1_0"}},
+        project_root,
+    )
+
+    assert relative_path == str(model_dir.resolve())
+    assert docker_style_path == str(model_dir.resolve())
+    assert normalized_config["amr"]["model_path"] == str(model_dir.resolve())
+
+
+def test_amr_model_path_resolution_handles_empty_and_non_docker_absolute_paths(tmp_path) -> None:
+    """AMR path normalization should leave empty and unrelated absolute paths predictable."""
+
+    from essay_scoring.config import loader
+
+    project_root = tmp_path
+    missing_absolute_path = str((project_root / "external" / "missing-model").resolve())
+
+    assert loader._resolve_amr_model_path("", project_root) == ""
+    assert loader._resolve_amr_model_path(missing_absolute_path, project_root) == missing_absolute_path
+    assert loader._normalize_file_config({"amr": {"model_path": missing_absolute_path}}, project_root)["amr"][
+        "model_path"
+    ] == missing_absolute_path
+    assert loader._normalize_file_config({"amr": {"enabled": True}}, project_root) == {"amr": {"enabled": True}}
+    assert loader._normalize_file_config({"amr": "invalid"}, project_root) == {"amr": "invalid"}
+
+
+def test_amr_model_path_resolution_covers_missing_candidates_and_existing_absolute_paths(tmp_path) -> None:
+    """AMR path resolution should be deterministic for missing candidates and existing absolute paths."""
+
+    from essay_scoring.config import loader
+
+    project_root = tmp_path
+    missing_docker_path = loader._resolve_amr_model_path("/app/models/amr/missing-model", project_root)
+    missing_relative_path = loader._resolve_amr_model_path("./models/amr/missing-model", project_root)
+    existing_absolute_dir = project_root / "absolute-model"
+    existing_absolute_dir.mkdir()
+    existing_absolute_path = loader._resolve_amr_model_path(str(existing_absolute_dir), project_root)
+
+    assert missing_docker_path == str((project_root / "models" / "amr" / "missing-model").resolve())
+    assert missing_relative_path == str((project_root / "models" / "amr" / "missing-model").resolve())
+    assert existing_absolute_path == str(existing_absolute_dir.resolve())
+
+
 def test_config_runtime_handles_spacy_load_outcomes(monkeypatch) -> None:
     """Config runtime should handle success and failure while loading spaCy."""
 

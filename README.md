@@ -3,6 +3,10 @@
 ## Overview
 A Python library providing a comprehensive suite of tools for various text similarity and analysis tasks. It is designed to support applications such as automated essay grading, plagiarism detection, semantic comparison, and general text feature extraction. The toolkit integrates classical lexical and syntactic methods with modern semantic approaches using AMR and Sentence Transformers.
 
+The project now also exposes a real HTTP service through `essay_scoring/api/` with:
+- `GET /health`
+- `POST /score`
+
 ## Key Features
 *   **Classical Text Similarity Metrics (`essay_scoring/classic_similarity/`):**
     *   Calculates a wide array of traditional similarity and distance metrics, including:
@@ -42,7 +46,8 @@ A Python library providing a comprehensive suite of tools for various text simil
 *   **Configurable:** Uses Pydantic models for structured input/output. Key parameters for various components (TF-IDF, semantic models, plagiarism detection) can be configured via YAML files and environment variables, managed by `essay_scoring/config/` and `essay_scoring/bootstrap/runtime.py`.
 
 ## Code Flow
-*   **Entry Point:** `main.py` demonstrates a basic usage pattern, calling `score_essay` from `score.py`.
+*   **Service Entry Point:** `essay_scoring/api/app.py` exposes the FastAPI application used by the Docker image.
+*   **Sample Entry Point:** `main.py` still demonstrates a basic usage pattern, calling `score_essay` from `score.py`.
 *   **Orchestration:** The `score.py` module is the primary orchestrator, integrating various calculators and feature extractors to produce a comprehensive set of scores for an essay compared against a reference text.
 *   **Core Modules:**
     *   `essay_scoring/classic_similarity/`: Provides the `SimilarityCalculator` and its TF-IDF/BLEU/BM25 support layer for classical text similarity metrics.
@@ -120,21 +125,11 @@ After downloading, you need to configure the model path.
 *   **Current Implementation:** The main runtime loads the model from `settings.amr.model_path` through `essay_scoring/bootstrap/runtime.py`. The compatibility wrapper at `legacy/amr_similarity.py` delegates to the packaged AMR module.
 *   **Recommendation:** For robust applications, this path should be made configurable (e.g., via an environment variable loaded through `essay_scoring/config/` or a path in your `dev.yaml`).
 
-### 5. Download SpaCy Models (for Coreference and other spaCy-dependent features)
+### 5. SpaCy Model
 
-Features like coreference resolution and some POS tagging rely on spaCy and its models.
-1.  **Install spaCy** (if not already installed as part of project dependencies):
-    ```bash
-    pip install spacy
-    ```
-2.  **Download a spaCy model** (e.g., `en_core_web_sm` or `en_core_web_md` as configured):
-    ```bash
-    python -m spacy download en_core_web_sm
-    # or for the medium model often used:
-    python -m spacy download en_core_web_md
-    ```
-    The specific model configured can be found in your `envs/*.yaml` file or `essay_scoring/config/schema.py` under `spacy_config`. The default schema is `en_core_web_sm`, but `envs/dev.yaml` specifies `en_core_web_md`. Ensure the correct one is downloaded.
-3.  **Note on spaCy features in `essay_scoring/text_analysis/`:** Some advanced spaCy-based features (like semantic graph similarity using dependency parses) are defined in `essay_scoring/text_analysis/` but are currently commented out in the main analysis pipelines. To use them, you would need to uncomment the relevant sections in that package.
+Features like coreference resolution and POS scoring rely on spaCy. The configured `en_core_web_md` model is installed through `pyproject.toml`, so a normal `uv sync --extra cpu --group dev` keeps local and container environments aligned.
+
+**Note on spaCy features in `essay_scoring/text_analysis/`:** Some advanced spaCy-based features (like semantic graph similarity using dependency parses) are defined in `essay_scoring/text_analysis/` but are currently commented out in the main analysis pipelines. To use them, you would need to uncomment the relevant sections in that package.
 
 ### 6. Environment Configuration
 This project uses YAML files (in the `envs/` directory, e.g., `dev.yaml`) and `.env` files (e.g., `dev.env`) for managing environment-specific settings. The active environment is typically determined by the `APP_ENV` environment variable.
@@ -143,8 +138,26 @@ This project uses YAML files (in the `envs/` directory, e.g., `dev.yaml`) and `.
 
 ## How to Run
 
+### Running the API Service
+The Docker image now starts the FastAPI service by default on port `8000`.
+
+Example:
+```bash
+docker build -t essay-scoring:test .
+docker run --rm -p 8000:8000 essay-scoring:test
+```
+
+Then call the API:
+```bash
+curl http://127.0.0.1:8000/health
+
+curl -X POST http://127.0.0.1:8000/score \
+  -H "Content-Type: application/json" \
+  -d "{\"essay\":\"Student answer\",\"reference\":\"Reference answer\"}"
+```
+
 ### Running the Main Example
-The `main.py` script provides a simple example of how to use the `score_essay` function (defined in `score.py`). You can run it directly:
+The `main.py` script still provides a simple example of how to use the `score_essay` function (defined in `score.py`). You can run it directly:
 ```bash
 python main.py
 ```

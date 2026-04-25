@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import logging
+import threading
 from contextlib import redirect_stderr, redirect_stdout
 from typing import TYPE_CHECKING, Callable
 
@@ -18,6 +19,7 @@ if TYPE_CHECKING:
     from amrlib.models.StoG import StoG
 
 logger = logging.getLogger(__name__)
+_SMATCH_LOG_LOCK = threading.Lock()
 
 
 def _compute_smatch_serial(test_entries: list[str], gold_entries: list[str]) -> tuple[float, float, float]:
@@ -88,17 +90,18 @@ class AMRSimilarityCalculator:
 
         try:
             buffer = io.StringIO()
-            previous_logs = _set_smatch_logs(buffer)
-            with redirect_stdout(buffer), redirect_stderr(buffer):
-                precision, recall, f_score = _compute_smatch_serial([amr1_penman], [amr2_penman])
-            _restore_smatch_logs(previous_logs)
+            with _SMATCH_LOG_LOCK:
+                previous_logs = _set_smatch_logs(buffer)
+                try:
+                    with redirect_stdout(buffer), redirect_stderr(buffer):
+                        precision, recall, f_score = _compute_smatch_serial([amr1_penman], [amr2_penman])
+                finally:
+                    _restore_smatch_logs(previous_logs)
             results["smatch_fscore"] = f_score
             results["smatch_precision"] = precision
             results["smatch_recall"] = recall
             logger.info("Smatch calculated: F=%.4f, P=%.4f, R=%.4f", f_score, precision, recall)
         except Exception:
-            if "previous_logs" in locals():
-                _restore_smatch_logs(previous_logs)
             logger.exception("Smatch calculation failed.")
 
     def _calculate_jaccard(
