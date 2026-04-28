@@ -1,0 +1,210 @@
+{% macro bar(pct, color) %}
+<div class="mt-1.5 h-1 w-full rounded-full bg-slate-100">
+  <div class="h-1 rounded-full bg-{{ color }}-500 transition-all duration-500" style="width: {{ pct }}%"></div>
+</div>
+{% endmacro %}
+
+{# Renders a metric row with an optional colored dot and value #}
+{% macro mrow(label, val, dot_color="") %}
+<div class="flex items-center justify-between gap-4 py-2">
+  <dt class="flex items-center gap-2 text-slate-500">
+    {% if dot_color %}
+    <span class="inline-block h-2 w-2 flex-shrink-0 rounded-full bg-{{ dot_color }}-500"></span>
+    {% endif %}
+    {{ label }}
+  </dt>
+  <dd class="font-semibold tabular-nums text-slate-900">{{ val }}</dd>
+</div>
+{% endmacro %}
+
+{% macro section_header(title) %}
+<summary class="flex cursor-pointer select-none items-center justify-between px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 rounded-xl">
+  <span>{{ title }}</span>
+  <svg class="chevron h-4 w-4 flex-shrink-0 text-slate-400 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+  </svg>
+</summary>
+{% endmacro %}
+
+{# Helper: score → dot color #}
+{% macro dot(val) %}
+  {%- if val is none -%}slate
+  {%- elif val >= 0.75 -%}emerald
+  {%- elif val >= 0.45 -%}amber
+  {%- else -%}rose
+  {%- endif -%}
+{% endmacro %}
+
+<section class="space-y-5">
+
+  {# ── Overall score hero ── #}
+  <div class="flex items-center gap-4 rounded-2xl bg-{{ overall_color }}-600 p-5 text-white shadow">
+    <div class="flex h-[72px] w-[72px] flex-shrink-0 items-center justify-center rounded-full bg-white/20 ring-2 ring-white/30">
+      <span class="text-2xl font-black tabular-nums leading-none">{{ overall_score }}</span>
+    </div>
+    <div class="min-w-0">
+      <p class="text-xs font-bold uppercase tracking-widest text-white/70">Overall Assessment</p>
+      <p class="mt-0.5 text-2xl font-black tracking-tight">{{ overall_label }}</p>
+      <p class="mt-0.5 text-sm text-white/70">Across {{ valid_metric_count }} scored metrics</p>
+    </div>
+  </div>
+
+  {# ── Metric cards ── #}
+  <div>
+    <p class="mb-2 text-xs font-bold uppercase tracking-widest text-slate-400">Score Breakdown</p>
+    <div class="grid grid-cols-2 gap-3">
+      {% for metric in metrics %}
+      <article class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <p class="text-[11px] font-bold uppercase tracking-wide text-slate-400">{{ metric.label }}</p>
+        <p class="mt-1 text-2xl font-black tabular-nums text-{{ metric.color }}-600">{{ metric.value }}</p>
+        {{ bar(metric.pct, metric.color) }}
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+
+  {# ── Keyword match ── #}
+  <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <p class="text-xs font-bold uppercase tracking-widest text-slate-400">Keyword Match</p>
+    <div class="mt-3 flex items-end gap-1">
+      <span class="text-3xl font-black text-slate-900 tabular-nums leading-none">{{ scores.keyword_matcher.matched_keyword_count }}</span>
+      <span class="mb-0.5 text-lg font-bold text-slate-400">/</span>
+      <span class="mb-0.5 text-xl font-bold text-slate-500 tabular-nums">{{ scores.keyword_matcher.keywords_from_a_count }}</span>
+      <span class="mb-0.5 ml-1 text-sm text-slate-400">keywords</span>
+      {% if scores.keyword_matcher.keywords_from_a_count > 0 %}
+        {% set kw_pct = (scores.keyword_matcher.matched_keyword_count / scores.keyword_matcher.keywords_from_a_count * 100) | round | int %}
+        <span class="ml-auto mb-0.5 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-700">{{ kw_pct }}%</span>
+      {% endif %}
+    </div>
+    {% if scores.keyword_matcher.keywords_from_a_count > 0 %}
+    <div class="mt-3 h-2 w-full rounded-full bg-slate-100">
+      <div class="h-2 rounded-full bg-emerald-500 transition-all duration-500" style="width: {{ kw_pct }}%"></div>
+    </div>
+    {% endif %}
+  </div>
+
+  {# ── Detailed metrics ── #}
+  <div class="space-y-2">
+    <p class="text-xs font-bold uppercase tracking-widest text-slate-400">All Metrics</p>
+
+    {# String & Sequence #}
+    <details class="rounded-xl border border-slate-200 bg-white shadow-sm" open>
+      {{ section_header("String & Sequence Similarity") }}
+      <dl class="divide-y divide-slate-100 border-t border-slate-100 px-4 text-sm">
+        {{ mrow("Sequence Ratio",       "%.3f"|format(scores.similarity_metrics.ratio or 0),                      dot(scores.similarity_metrics.ratio)) }}
+        {{ mrow("Levenshtein",          "%.3f"|format(scores.similarity_metrics.normalized_levenshtein or 0),      dot(scores.similarity_metrics.normalized_levenshtein)) }}
+        {{ mrow("Jaro-Winkler",         "%.3f"|format(scores.similarity_metrics.jaro_winkler or 0),               dot(scores.similarity_metrics.jaro_winkler)) }}
+        {{ mrow("LCS Similarity",       "%.3f"|format(scores.similarity_metrics.metric_lcs_similarity or 0),      dot(scores.similarity_metrics.metric_lcs_similarity)) }}
+        {% if scores.text_score.overlap_coefficient %}
+        {{ mrow("Overlap Coefficient",  "%.3f"|format(scores.text_score.overlap_coefficient.coefficient),         dot(scores.text_score.overlap_coefficient.coefficient)) }}
+        {% endif %}
+        {% if scores.text_score.dice_coefficient %}
+        {{ mrow("Dice Coefficient",     "%.3f"|format(scores.text_score.dice_coefficient.coefficient),            dot(scores.text_score.dice_coefficient.coefficient)) }}
+        {% endif %}
+      </dl>
+    </details>
+
+    {# Character N-gram #}
+    <details class="rounded-xl border border-slate-200 bg-white shadow-sm">
+      {{ section_header("Character N-gram") }}
+      <dl class="divide-y divide-slate-100 border-t border-slate-100 px-4 text-sm">
+        {{ mrow("Q-gram 2 Distance",      "%.3f"|format(scores.similarity_metrics.qgram2_distance or 0),     dot(scores.similarity_metrics.qgram2_distance)) }}
+        {{ mrow("Q-gram 3 Distance",      "%.3f"|format(scores.similarity_metrics.qgram3_distance or 0),     dot(scores.similarity_metrics.qgram3_distance)) }}
+        {{ mrow("Q-gram 4 Distance",      "%.3f"|format(scores.similarity_metrics.qgram4_distance or 0),     dot(scores.similarity_metrics.qgram4_distance)) }}
+        {{ mrow("Char Bigram Cosine",     "%.3f"|format(scores.similarity_metrics.cosine_char_2gram or 0),   dot(scores.similarity_metrics.cosine_char_2gram)) }}
+        {{ mrow("Char Bigram Jaccard",    "%.3f"|format(scores.similarity_metrics.jaccard_char_2gram or 0),  dot(scores.similarity_metrics.jaccard_char_2gram)) }}
+      </dl>
+    </details>
+
+    {# Fuzzy match #}
+    <details class="rounded-xl border border-slate-200 bg-white shadow-sm">
+      {{ section_header("Fuzzy Match") }}
+      <dl class="divide-y divide-slate-100 border-t border-slate-100 px-4 text-sm">
+        <div class="pt-2 pb-1"><p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">RapidFuzz</p></div>
+        {{ mrow("Ratio",             "%.3f"|format(scores.similarity_metrics.rfuzz_ratio or 0),            dot(scores.similarity_metrics.rfuzz_ratio)) }}
+        {{ mrow("Partial Ratio",     "%.3f"|format(scores.similarity_metrics.rfuzz_partial_ratio or 0),   dot(scores.similarity_metrics.rfuzz_partial_ratio)) }}
+        {{ mrow("Token Set Ratio",   "%.3f"|format(scores.similarity_metrics.rfuzz_token_set_ratio or 0), dot(scores.similarity_metrics.rfuzz_token_set_ratio)) }}
+        {{ mrow("Token Sort Ratio",  "%.3f"|format(scores.similarity_metrics.rfuzz_token_sort_ratio or 0),dot(scores.similarity_metrics.rfuzz_token_sort_ratio)) }}
+        {{ mrow("Weighted Ratio",    "%.3f"|format(scores.similarity_metrics.rfuzz_wratio or 0),          dot(scores.similarity_metrics.rfuzz_wratio)) }}
+        {{ mrow("Quick Ratio",       "%.3f"|format(scores.similarity_metrics.rfuzz_qratio or 0),          dot(scores.similarity_metrics.rfuzz_qratio)) }}
+        <div class="pt-2 pb-1"><p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">FuzzyWuzzy</p></div>
+        {{ mrow("Unicode Quick Ratio",    "%.3f"|format(scores.similarity_metrics.fz_uqratio or 0), dot(scores.similarity_metrics.fz_uqratio)) }}
+        {{ mrow("Unicode Weighted Ratio", "%.3f"|format(scores.similarity_metrics.fz_uwratio or 0), dot(scores.similarity_metrics.fz_uwratio)) }}
+      </dl>
+    </details>
+
+    {# TF-IDF + Lexical #}
+    <details class="rounded-xl border border-slate-200 bg-white shadow-sm">
+      {{ section_header("TF-IDF & Lexical") }}
+      <dl class="divide-y divide-slate-100 border-t border-slate-100 px-4 text-sm">
+        <div class="pt-2 pb-1"><p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Similarity</p></div>
+        {{ mrow("TF-IDF Cosine",    "%.3f"|format(scores.similarity_metrics.tfidf_cosine_similarity or 0), dot(scores.similarity_metrics.tfidf_cosine_similarity)) }}
+        {{ mrow("BLEU",             "%.3f"|format(scores.similarity_metrics.bleu_score or 0),              dot(scores.similarity_metrics.bleu_score)) }}
+        {{ mrow("BM25",             "%.3f"|format(scores.similarity_metrics.bm25 or 0),                    dot(scores.similarity_metrics.bm25)) }}
+        <div class="pt-2 pb-1"><p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Distance (lower = closer)</p></div>
+        {{ mrow("Euclidean",  "%.3f"|format(scores.similarity_metrics.tfidf_euclidean_distance or 0),  "") }}
+        {{ mrow("Manhattan",  "%.3f"|format(scores.similarity_metrics.tfidf_manhattan_distance or 0),  "") }}
+        {{ mrow("Jaccard",    "%.3f"|format(scores.similarity_metrics.tfidf_jaccard_distance or 0),    "") }}
+        {{ mrow("Hamming",    "%.3f"|format(scores.similarity_metrics.tfidf_hamming_distance or 0),    "") }}
+        {{ mrow("Minkowski",  "%.3f"|format(scores.similarity_metrics.tfidf_minkowski_distance or 0),  "") }}
+      </dl>
+    </details>
+
+    {# Text Analysis #}
+    <details class="rounded-xl border border-slate-200 bg-white shadow-sm">
+      {{ section_header("Text Analysis") }}
+      <dl class="divide-y divide-slate-100 border-t border-slate-100 px-4 text-sm">
+        {% if scores.text_score.graph_similarity %}
+          {{ mrow("Graph Similarity",  "%.3f"|format(scores.text_score.graph_similarity.similarity_score),          dot(scores.text_score.graph_similarity.similarity_score)) }}
+          {{ mrow("Subgraph Nodes",    scores.text_score.graph_similarity.subgraph_nodes,                           "") }}
+          {{ mrow("Subgraph Edges",    scores.text_score.graph_similarity.subgraph_edges,                           "") }}
+          {% if scores.text_score.graph_similarity.subgraph_density is not none %}
+            {{ mrow("Graph Density",   "%.3f"|format(scores.text_score.graph_similarity.subgraph_density),          dot(scores.text_score.graph_similarity.subgraph_density)) }}
+          {% endif %}
+        {% endif %}
+        {% if scores.text_score.semantic_graph_similarity %}
+          {{ mrow("Semantic Graph",    "%.3f"|format(scores.text_score.semantic_graph_similarity.similarity),       dot(scores.text_score.semantic_graph_similarity.similarity)) }}
+          {{ mrow("Node Jaccard",      "%.3f"|format(scores.text_score.semantic_graph_similarity.nodes_jaccard),    dot(scores.text_score.semantic_graph_similarity.nodes_jaccard)) }}
+          {{ mrow("Edge Jaccard",      "%.3f"|format(scores.text_score.semantic_graph_similarity.edges_jaccard),    dot(scores.text_score.semantic_graph_similarity.edges_jaccard)) }}
+        {% endif %}
+        {% if scores.text_score.char_equality_score %}
+          {{ mrow("Char Equality",     "%.3f"|format(scores.text_score.char_equality_score.score),                  "") }}
+        {% endif %}
+        {% if scores.text_score.plagiarism_score %}
+          {{ mrow("Plagiarism Overlap","%.1f%%"|format(scores.text_score.plagiarism_score.overlap_percentage * 100),"") }}
+        {% endif %}
+      </dl>
+    </details>
+
+    {# AMR #}
+    <details class="rounded-xl border border-slate-200 bg-white shadow-sm">
+      {{ section_header("AMR") }}
+      <dl class="divide-y divide-slate-100 border-t border-slate-100 px-4 text-sm">
+        {% if scores.amr_scores %}
+          {{ mrow("Smatch Precision",      "%.3f"|format(scores.amr_scores.smatch_precision or 0),    dot(scores.amr_scores.smatch_precision)) }}
+          {{ mrow("Smatch Recall",         "%.3f"|format(scores.amr_scores.smatch_recall or 0),       dot(scores.amr_scores.smatch_recall)) }}
+          {{ mrow("Smatch F-score",        "%.3f"|format(scores.amr_scores.smatch_fscore or 0),       dot(scores.amr_scores.smatch_fscore)) }}
+          {{ mrow("Concept Jaccard",       "%.3f"|format(scores.amr_scores.concept_jaccard or 0),     dot(scores.amr_scores.concept_jaccard)) }}
+          {{ mrow("Named Entity Jaccard",  "%.3f"|format(scores.amr_scores.named_entity_jaccard or 0),dot(scores.amr_scores.named_entity_jaccard)) }}
+          {{ mrow("Negation Jaccard",      "%.3f"|format(scores.amr_scores.negation_jaccard or 0),    dot(scores.amr_scores.negation_jaccard)) }}
+          {{ mrow("Root Similarity",       "%.3f"|format(scores.amr_scores.root_similarity or 0),     dot(scores.amr_scores.root_similarity)) }}
+        {% else %}
+          <div class="py-3 text-xs text-slate-400">AMR model not loaded — scores unavailable.</div>
+        {% endif %}
+      </dl>
+    </details>
+
+  </div>
+
+  {# ── Copy JSON footer ── #}
+  <div class="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+    <span class="text-xs text-slate-500">Need the raw data?</span>
+    <button
+      id="copy-json-btn"
+      onclick="(function(){var t=document.getElementById('_json_payload').textContent;navigator.clipboard.writeText(t).then(function(){var b=document.getElementById('copy-json-btn');b.textContent='Copied!';setTimeout(function(){b.textContent='Copy JSON';},2000);})})()"
+      class="rounded-lg bg-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-300 active:scale-95"
+    >Copy JSON</button>
+  </div>
+  <pre id="_json_payload" class="sr-only" aria-hidden="true">{{ score_payload }}</pre>
+
+</section>

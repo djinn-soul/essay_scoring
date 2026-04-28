@@ -22,7 +22,11 @@ from essay_scoring.text_analysis.plagiarism import (
     compute_plagiarism_score_fast,
     get_char_by_char_equality_optimized,
 )
-from essay_scoring.text_analysis.semantics import extract_lexical_features
+from essay_scoring.text_analysis.semantics import (
+    calculate_semantic_graph_similarity_spacy,
+    create_semantic_graph_spacy,
+    extract_lexical_features,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +34,7 @@ logger = logging.getLogger(__name__)
 def run_single_pair_text_analysis(
     inputs: SinglePairAnalysisInput,
     existing_graph: nx.Graph | None = None,
+    spacy_nlp_model: object | None = None,
 ) -> SinglePairAnalysisResult:
     """Run the active single-pair analysis path used by essay scoring."""
 
@@ -55,6 +60,14 @@ def run_single_pair_text_analysis(
             subgraph_nodes=0,
             subgraph_edges=0,
             message="Graph not available or empty for this pair.",
+        )
+
+    if spacy_nlp_model is not None:
+        model_semantic_graph = create_semantic_graph_spacy(inputs.model_answer, spacy_nlp_model)
+        student_semantic_graph = create_semantic_graph_spacy(inputs.student_text, spacy_nlp_model)
+        results.semantic_graph_similarity = calculate_semantic_graph_similarity_spacy(
+            model_semantic_graph,
+            student_semantic_graph,
         )
 
     sw_config = SmithWatermanConfig(k=inputs.plagiarism_k, window_radius=inputs.plagiarism_window_radius)

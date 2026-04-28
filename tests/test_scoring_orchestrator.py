@@ -91,9 +91,10 @@ def build_runtime(
     def build_input(*, model_answer: str, student_text: str) -> SimpleNamespace:
         return SimpleNamespace(model_answer=model_answer, student_text=student_text)
 
-    def run_text_analysis(payload: SimpleNamespace) -> SinglePairAnalysisResult:
+    def run_text_analysis(payload: SimpleNamespace, *, spacy_nlp_model: object | None = None) -> SinglePairAnalysisResult:
         assert payload.model_answer == "reference"
         assert payload.student_text == "essay"
+        assert spacy_nlp_model == "spacy-model"
         return SinglePairAnalysisResult()
 
     def fake_score_pos(*, model_text: str, candidate_text: str) -> float:
@@ -110,6 +111,7 @@ def build_runtime(
         settings=SimpleNamespace(semantic=SimpleNamespace(chunk_size=1, overlap=2, batch_size=3)),
         similarity_calculator_class=FakeSimilarityCalculator,
         similarity_config=object(),
+        spacy_model="spacy-model",
         single_pair_analysis_input_class=build_input,
         run_single_pair_text_analysis=run_text_analysis,
     )

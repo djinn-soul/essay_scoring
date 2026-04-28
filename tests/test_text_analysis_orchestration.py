@@ -14,6 +14,7 @@ from essay_scoring.models import (
     GraphSimilarityOutput,
     OverlapCoefficient,
     PlagiarismScore,
+    SemanticGraphSimilarity,
     SinglePairAnalysisInput,
     SinglePairAnalysisResult,
     SorensenDiceCoefficient,
@@ -33,11 +34,22 @@ def test_single_pair_analysis_paths(monkeypatch) -> None:
     )
     monkeypatch.setattr(ta_analysis, "get_char_by_char_equality_optimized", lambda text1, text2: CharEqualityScore(score=1.0))
     monkeypatch.setattr(ta_analysis, "calculate_graph_similarity", lambda graph, text1, text2: GraphSimilarityOutput(similarity_score=0.9, subgraph_nodes=2, subgraph_edges=1))
+    monkeypatch.setattr(ta_analysis, "create_semantic_graph_spacy", lambda text, model: nx.Graph([(0, 1)]))
+    monkeypatch.setattr(
+        ta_analysis,
+        "calculate_semantic_graph_similarity_spacy",
+        lambda graph1, graph2: SemanticGraphSimilarity(similarity=0.8, nodes_jaccard=0.7, edges_jaccard=0.9),
+    )
 
     graph = nx.Graph()
     graph.add_edge("a", "b")
-    result = ta_analysis.run_single_pair_text_analysis(SinglePairAnalysisInput(model_answer="reference", student_text="essay"), existing_graph=graph)
+    result = ta_analysis.run_single_pair_text_analysis(
+        SinglePairAnalysisInput(model_answer="reference", student_text="essay"),
+        existing_graph=graph,
+        spacy_nlp_model=object(),
+    )
     assert result.graph_similarity is not None and result.graph_similarity.similarity_score == 0.9
+    assert result.semantic_graph_similarity is not None and result.semantic_graph_similarity.similarity == 0.8
 
     monkeypatch.setattr(ta_analysis, "create_word_vectors", lambda texts: SimpleNamespace(word_matrix_csr_scipy="matrix", words_vocabulary=["a"]))
     monkeypatch.setattr(ta_analysis, "build_graph_efficiently", lambda vectors: graph)

@@ -45,6 +45,7 @@ def score_essay(
     )
     detailed_text_analysis_results: SinglePairAnalysisResult = resolved_runtime.run_single_pair_text_analysis(
         text_features_input,
+        spacy_nlp_model=resolved_runtime.spacy_model,
     )
 
     keyword_matcher_config = KeywordMatcherConfig(use_pos_tagging=True)

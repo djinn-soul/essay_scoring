@@ -12,7 +12,10 @@ from sentence_transformers import SentenceTransformer
 
 from essay_scoring.bootstrap.logging_utils import setup_global_logger
 from essay_scoring.config import settings
+from essay_scoring.config import runtime as config_runtime
 from essay_scoring.models import SimilarityCalculatorConfig
+
+spacy_model = config_runtime.spacy_model
 
 log_level_to_use = os.getenv("LOG_LEVEL", settings.app.log_level).upper()
 

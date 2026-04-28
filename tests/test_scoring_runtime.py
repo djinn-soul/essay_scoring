@@ -27,6 +27,7 @@ def test_load_scoring_runtime_collects_packaged_dependencies(monkeypatch) -> Non
         "essay_scoring.bootstrap.runtime": SimpleNamespace(
             amr_calculator="amr-calculator",
             semantic_model="semantic-model",
+            spacy_model="spacy-model",
             settings="settings-object",
             similarity_config="similarity-config",
         ),
@@ -44,6 +45,7 @@ def test_load_scoring_runtime_collects_packaged_dependencies(monkeypatch) -> Non
     assert runtime.keyword_matcher_class == "keyword-matcher"
     assert runtime.score_pos == "pos-score"
     assert runtime.semantic_model == "semantic-model"
+    assert runtime.spacy_model == "spacy-model"
     assert runtime.semantic_similarity_class == "semantic-similarity"
     assert runtime.settings == "settings-object"
     assert runtime.similarity_calculator_class == "similarity-calculator"

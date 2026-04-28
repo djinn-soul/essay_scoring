@@ -19,6 +19,7 @@ class ScoringRuntime:
     settings: Any
     similarity_calculator_class: type
     similarity_config: Any
+    spacy_model: Any
     single_pair_analysis_input_class: type
     run_single_pair_text_analysis: Callable[[Any], Any]
 
@@ -49,6 +50,7 @@ def load_scoring_runtime() -> ScoringRuntime:
         settings=settings_module.settings,
         similarity_calculator_class=keyword_similarity_module.SimilarityCalculator,
         similarity_config=settings_module.similarity_config,
+        spacy_model=settings_module.spacy_model,
         single_pair_analysis_input_class=models_module.SinglePairAnalysisInput,
         run_single_pair_text_analysis=text_features_module.run_single_pair_text_analysis,
     )
