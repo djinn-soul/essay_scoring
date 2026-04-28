@@ -36,6 +36,8 @@ class KeywordMatcherScore(BaseModel):
         le=1.0,
         description="Cosine similarity between keyword vocabularies.",
     )
+    reference_keywords: list[str] = Field(default_factory=list, description="All keywords extracted from the reference.")
+    matched_keywords: list[str] = Field(default_factory=list, description="Keywords from reference found in the essay.")
 
 
 class MatcherScores(BaseModel):

@@ -124,8 +124,10 @@ class KeywordMatcher:
         keyword_scores = KeywordMatcherScore(
             keywords_from_a_count=len(keywords_a),
             matched_keyword_count=coverage["matched_keyword_count"],
-            keyword_coverage_score=coverage["keyword_coverage_score"],
-            vocabulary_cosine_similarity=vocab_cosine_score,
+            keyword_coverage_score=min(coverage["keyword_coverage_score"], 1.0),
+            vocabulary_cosine_similarity=min(vocab_cosine_score, 1.0),
+            reference_keywords=sorted(keywords_a),
+            matched_keywords=coverage["matched_keywords"],
         )
         return MatcherScores(
             matched_keywords=coverage["matched_keywords"],

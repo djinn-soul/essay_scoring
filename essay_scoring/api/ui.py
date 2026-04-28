@@ -89,6 +89,94 @@ def _build_metric_cards(scores: EssayScores) -> list[MetricCard]:
     ]
 
 
+def _build_summary(scores: EssayScores) -> str:
+    parts: list[str] = []
+
+    sem = scores.semantic_score or 0.0
+    if sem >= 0.85:
+        parts.append("The essay captures the core meaning of the reference very closely.")
+    elif sem >= 0.60:
+        parts.append("The essay conveys most of the intended meaning but misses some nuances.")
+    elif sem >= 0.35:
+        parts.append("The essay is partially aligned with the reference — key ideas are only partly covered.")
+    else:
+        parts.append("The essay diverges significantly from the reference in meaning.")
+
+    kw = scores.keyword_matcher
+    if kw.keywords_from_a_count > 0:
+        pct = kw.matched_keyword_count / kw.keywords_from_a_count
+        if pct >= 0.85:
+            parts.append(
+                f"Domain vocabulary is well covered ({kw.matched_keyword_count}/{kw.keywords_from_a_count} keywords matched)."
+            )
+        elif pct >= 0.50:
+            parts.append(
+                f"Some domain terms are missing ({kw.matched_keyword_count}/{kw.keywords_from_a_count} keywords matched)."
+            )
+        else:
+            parts.append(
+                f"Many key terms are absent ({kw.matched_keyword_count}/{kw.keywords_from_a_count} keywords matched)."
+            )
+
+    pos = scores.pos_score or 0.0
+    if pos == 0.0:
+        parts.append("Structural pattern scoring was skipped — no proper nouns found to form NVN patterns.")
+    elif pos >= 0.75:
+        parts.append("Grammatical structure closely mirrors the reference.")
+    else:
+        parts.append("Grammatical structure differs from the reference pattern.")
+
+    plag = scores.text_score.plagiarism_score
+    if plag is not None:
+        if plag.overlap_percentage >= 0.85:
+            parts.append("High text overlap detected — the essay may be copied from the reference.")
+        elif plag.overlap_percentage >= 0.40:
+            parts.append("Moderate text overlap with the reference.")
+        else:
+            parts.append("The essay appears to be written in the student's own words.")
+
+    return " ".join(parts)
+
+
+@dataclass(frozen=True)
+class ScoreContribution:
+    label: str
+    raw_value: float | None
+    formatted: str
+    contribution: float
+    weight_pct: int
+
+
+def _build_derivation(metrics: list[MetricCard]) -> list[ScoreContribution]:
+    valid = [m for m in metrics if m.raw_value is not None]
+    n = len(valid)
+    weight = 1.0 / n if n else 0.0
+    weight_pct = round(weight * 100)
+    rows: list[ScoreContribution] = []
+    for m in metrics:
+        if m.raw_value is not None:
+            rows.append(
+                ScoreContribution(
+                    label=m.label,
+                    raw_value=m.raw_value,
+                    formatted=m.value,
+                    contribution=round(m.raw_value * weight, 4),
+                    weight_pct=weight_pct,
+                )
+            )
+        else:
+            rows.append(
+                ScoreContribution(
+                    label=m.label,
+                    raw_value=None,
+                    formatted="N/A",
+                    contribution=0.0,
+                    weight_pct=0,
+                )
+            )
+    return rows
+
+
 def _overall(metrics: list[MetricCard]) -> tuple[str, str, str]:
     vals = [m.raw_value for m in metrics if m.raw_value is not None]
     if not vals:
@@ -149,6 +237,8 @@ def score_form(
     metrics = _build_metric_cards(scores)
     overall_score, overall_label, overall_color = _overall(metrics)
     valid_count = sum(1 for m in metrics if m.raw_value is not None)
+    derivation = _build_derivation(metrics)
+    summary = _build_summary(scores)
     score_payload = json.dumps(scores.model_dump(mode="json"), indent=2)
 
     return templates.TemplateResponse(
@@ -162,5 +252,7 @@ def score_form(
             "overall_label": overall_label,
             "overall_color": overall_color,
             "valid_metric_count": valid_count,
+            "derivation": derivation,
+            "summary": summary,
         },
     )
