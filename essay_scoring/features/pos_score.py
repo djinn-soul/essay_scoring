@@ -175,12 +175,17 @@ def calculate_pos_overlap(model_list: list[list[str]], cand_list: list[list[str]
     return matched_model_combos / len(model_list)
 
 
-def score_pos(model_text: str, candidate_text: str) -> float:
+def score_pos(
+    model_text: str,
+    candidate_text: str,
+    *,
+    precomputed_model_combinations: tuple[tuple[str, ...], ...] | None = None,
+) -> float:
     """Score two texts by POS-pattern overlap."""
 
     start = timer()
     logger.info("Extracting POS combinations...")
-    model_combos = extract_pos_combinations(model_text)
+    model_combos = [list(combo) for combo in precomputed_model_combinations] if precomputed_model_combinations is not None else extract_pos_combinations(model_text)
     cand_combos = extract_pos_combinations(candidate_text)
     logger.info("Calculating POS overlap and logging each comparison...")
     score = calculate_pos_overlap(model_combos, cand_combos)

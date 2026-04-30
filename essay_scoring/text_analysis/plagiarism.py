@@ -66,6 +66,12 @@ def compute_plagiarism_score_fast(text1: str, text2: str, config: SmithWatermanC
 
     tokens_a = preprocess_sw(text1)
     tokens_b = preprocess_sw(text2)
+    return compute_plagiarism_score_from_tokens(tokens_a, tokens_b, config)
+
+
+def compute_plagiarism_score_from_tokens(tokens_a: list[str], tokens_b: list[str], config: SmithWatermanConfig) -> PlagiarismScore:
+    """Compute plagiarism overlap from preprocessed token lists."""
+
     if not tokens_a or not tokens_b:
         return PlagiarismScore(overlap_percentage=0.0)
 
@@ -136,6 +142,7 @@ __all__ = [
     "calculate_overlap_coefficient",
     "calculate_sorensen_dice_coefficient",
     "compute_plagiarism_score_fast",
+    "compute_plagiarism_score_from_tokens",
     "get_char_by_char_equality_optimized",
     "preprocess_sw",
     "smith_waterman_window",

@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 from essay_scoring.models import KeywordMatcherScore, MatcherScores, SimilarityMetrics, SinglePairAnalysisResult
 from essay_scoring.scoring.orchestrator import score_essay
-from essay_scoring.scoring.runtime import ScoringRuntime
+from essay_scoring.scoring.runtime import PreparedReference, ScoringRuntime
 
 
 class FakeSemanticSimilarity:
@@ -15,10 +15,18 @@ class FakeSemanticSimilarity:
     def __init__(self, **_: object) -> None:
         self.called = True
 
-    def calculate_similarity(self, essay: str, reference: str, metrics_to_calculate: list[str]) -> SimpleNamespace:
+    def calculate_similarity(
+        self,
+        essay: str,
+        reference: str,
+        metrics_to_calculate: list[str],
+        *,
+        precomputed_emb2: object | None = None,
+    ) -> SimpleNamespace:
         assert essay == "essay"
         assert reference == "reference"
         assert metrics_to_calculate == ["cosine"]
+        assert precomputed_emb2 is None
         return SimpleNamespace(cosine=0.75)
 
 
@@ -39,6 +47,28 @@ class FakeKeywordMatcher:
 
     def __init__(self, config: object) -> None:
         self.config = config
+        self.stop_words = {"and"}
+
+    @staticmethod
+    def _preprocess_text(text: str, stop_words: frozenset[str]) -> list[str]:
+        return [token for token in text.lower().split() if token not in stop_words]
+
+    @staticmethod
+    def _calculate_vocab_cosine_from_tokens(tokens_a: tuple[str, ...], tokens_b: tuple[str, ...]) -> float:
+        return 0.5 if tokens_a and tokens_b else 0.0
+
+    @staticmethod
+    def _extract_keywords_from_tokens(tokens_a: tuple[str, ...]) -> set[str]:
+        return set(tokens_a)
+
+    @staticmethod
+    def _calculate_keyword_coverage_components_from_tokens(keywords_a_set: set[str], tokens_b: tuple[str, ...]) -> dict[str, object]:
+        matched = sorted(keywords_a_set.intersection(set(tokens_b)))
+        return {
+            "matched_keywords": matched,
+            "matched_keyword_count": len(matched),
+            "keyword_coverage_score": (len(matched) / len(keywords_a_set)) if keywords_a_set else 0.0,
+        }
 
     def find_matches_and_score(self, paragraph_a: str, paragraph_b: str) -> MatcherScores:
         assert paragraph_a == "reference"
@@ -82,24 +112,61 @@ def build_runtime(
         def __init__(self, **_: object) -> None:
             self.called = True
 
-        def calculate_similarity(self, essay: str, reference: str, metrics_to_calculate: list[str]) -> SimpleNamespace:
+        def _calculate_similarity_impl(
+            self,
+            essay: str,
+            reference: str,
+            metrics_to_calculate: list[str],
+            *,
+            precomputed_emb2: object | None,
+        ) -> SimpleNamespace:
             assert essay == "essay"
             assert reference == "reference"
             assert metrics_to_calculate == ["cosine"]
+            assert precomputed_emb2 in (None, "cached-emb")
             return SimpleNamespace(cosine=semantic_cosine)
+
+        def calculate_similarity(
+            self,
+            essay: str,
+            reference: str,
+            metrics_to_calculate: list[str],
+            *,
+            precomputed_emb2: object | None = None,
+        ) -> SimpleNamespace:
+            return self._calculate_similarity_impl(
+                essay,
+                reference,
+                metrics_to_calculate,
+                precomputed_emb2=precomputed_emb2,
+            )
 
     def build_input(*, model_answer: str, student_text: str) -> SimpleNamespace:
         return SimpleNamespace(model_answer=model_answer, student_text=student_text)
 
-    def run_text_analysis(payload: SimpleNamespace, *, spacy_nlp_model: object | None = None) -> SinglePairAnalysisResult:
+    def run_text_analysis(
+        payload: SimpleNamespace,
+        *,
+        spacy_nlp_model: object | None = None,
+        preprocessed_student_sw_tokens: tuple[str, ...] | None = None,
+        preprocessed_model_sw_tokens: tuple[str, ...] | None = None,
+    ) -> SinglePairAnalysisResult:
         assert payload.model_answer == "reference"
         assert payload.student_text == "essay"
         assert spacy_nlp_model == "spacy-model"
+        assert preprocessed_student_sw_tokens is not None
+        assert preprocessed_model_sw_tokens in (None, ("model", "tokens"))
         return SinglePairAnalysisResult()
 
-    def fake_score_pos(*, model_text: str, candidate_text: str) -> float:
+    def fake_score_pos(
+        *,
+        model_text: str,
+        candidate_text: str,
+        precomputed_model_combinations: tuple[tuple[str, ...], ...] | None = None,
+    ) -> float:
         assert model_text == "reference"
         assert candidate_text == "essay"
+        assert precomputed_model_combinations in (None, (("combo",),))
         return 0.25
 
     return ScoringRuntime(
@@ -147,3 +214,25 @@ def test_score_essay_logs_warning_and_skips_amr_when_unavailable(caplog) -> None
     assert result.semantic_score is None
     assert result.amr_scores is None
     assert "Semantic cosine similarity calculation failed" in caplog.text
+
+
+def test_score_essay_accepts_prepared_reference() -> None:
+    """The orchestrator should accept PreparedReference and use its reference_text."""
+
+    prepared = PreparedReference(
+        reference_text="reference",
+        reference_embedding="cached-emb",
+        reference_preprocessed_tokens=(),
+        reference_sw_tokens=("model", "tokens"),
+        reference_pos_combinations=(("combo",),),
+        reference_word_vectors=None,
+    )
+
+    result = score_essay(
+        essay="essay",
+        reference=prepared,
+        runtime=build_runtime(semantic_cosine=0.75, amr_calculator=FakeAmrCalculator()),
+    )
+
+    assert result.semantic_score == 0.75
+    assert result.similarity_metrics.ratio == 0.9

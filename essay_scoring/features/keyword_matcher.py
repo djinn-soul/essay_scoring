@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import math
 from typing import Any, Optional
 
 from essay_scoring.models import KeywordMatcherConfig, KeywordMatcherScore, MatcherScores
@@ -52,21 +53,18 @@ class KeywordMatcher:
         )
         return set(normalized_tokens)
 
-    def _extract_keywords_from_a(self, paragraph_a: str) -> set[str]:
-        processed_tokens = self._preprocess_text(paragraph_a, frozenset(self.stop_words))
+    def _extract_keywords_from_tokens(self, processed_tokens: tuple[str, ...]) -> set[str]:
         if not processed_tokens:
             logger.warning("Keyword extraction from Paragraph A failed: preprocessing returned no tokens.")
             return set()
-
-        processed_tokens_tuple = tuple(processed_tokens)
         if not self.config.use_pos_tagging:
-            return self._normalize_keyword_tokens(processed_tokens_tuple)
+            return self._normalize_keyword_tokens(processed_tokens)
 
         if not self.resolved_allowed_pos_tags:
             logger.error("POS tagging is enabled, but no allowed POS tags are set.")
             return set()
 
-        tagged_tokens = self._get_pos_tags(processed_tokens_tuple)
+        tagged_tokens = self._get_pos_tags(processed_tokens)
         if not tagged_tokens:
             logger.error("Keyword extraction from Paragraph A failed: POS tagging returned no results.")
             return set()
@@ -78,33 +76,33 @@ class KeywordMatcher:
 
         return self._normalize_keyword_tokens(pos_filtered_tokens)
 
-    def _calculate_vocab_cosine(self, paragraph_a: str, paragraph_b: str) -> float:
-        stop_words = frozenset(self.stop_words)
-        tokens_a = self._preprocess_text(paragraph_a, stop_words)
-        tokens_b = self._preprocess_text(paragraph_b, stop_words)
+    def _extract_keywords_from_a(self, paragraph_a: str) -> set[str]:
+        processed_tokens = tuple(self._preprocess_text(paragraph_a, frozenset(self.stop_words)))
+        return self._extract_keywords_from_tokens(processed_tokens)
+
+    @staticmethod
+    def _calculate_vocab_cosine_from_tokens(tokens_a: tuple[str, ...], tokens_b: tuple[str, ...]) -> float:
         if not tokens_a and not tokens_b:
             logger.warning("Both paragraphs are empty after preprocessing. Vocabulary cosine similarity is 0.")
             return 0.0
 
         set_a = set(tokens_a)
         set_b = set(tokens_b)
-        combined_vocabulary = set_a.union(set_b)
+        denominator = math.sqrt(len(set_a) * len(set_b))
+        return (len(set_a.intersection(set_b)) / denominator) if denominator else 0.0
 
-        vector_a = [1 if word in set_a else 0 for word in combined_vocabulary]
-        vector_b = [1 if word in set_b else 0 for word in combined_vocabulary]
-        dot_product = sum(a_val * b_val for a_val, b_val in zip(vector_a, vector_b, strict=False))
-        norm_a = sum(value**2 for value in vector_a) ** 0.5
-        norm_b = sum(value**2 for value in vector_b) ** 0.5
-        denominator = norm_a * norm_b
-        return dot_product / denominator if denominator else 0.0
+    def _calculate_vocab_cosine(self, paragraph_a: str, paragraph_b: str) -> float:
+        stop_words = frozenset(self.stop_words)
+        tokens_a = tuple(self._preprocess_text(paragraph_a, stop_words))
+        tokens_b = tuple(self._preprocess_text(paragraph_b, stop_words))
+        return self._calculate_vocab_cosine_from_tokens(tokens_a, tokens_b)
 
-    def _calculate_keyword_coverage_components(self, keywords_a_set: set[str], paragraph_b: str) -> dict[str, Any]:
-        processed_tokens_b = self._preprocess_text(paragraph_b, frozenset(self.stop_words))
-        if not processed_tokens_b:
+    def _calculate_keyword_coverage_components_from_tokens(self, keywords_a_set: set[str], tokens_b: tuple[str, ...]) -> dict[str, Any]:
+        if not tokens_b:
             logger.warning("Paragraph B is empty after preprocessing. Keyword coverage score is 0.")
             return {"matched_keywords": [], "matched_keyword_count": 0, "keyword_coverage_score": 0.0}
 
-        normalized_tokens_b = self._normalize_keyword_tokens(tuple(processed_tokens_b))
+        normalized_tokens_b = self._normalize_keyword_tokens(tokens_b)
         matched_keywords = sorted(keywords_a_set.intersection(normalized_tokens_b))
         matched_keyword_count = len(matched_keywords)
         keyword_coverage_score = matched_keyword_count / len(keywords_a_set) if keywords_a_set else 0.0
@@ -114,12 +112,19 @@ class KeywordMatcher:
             "keyword_coverage_score": keyword_coverage_score,
         }
 
+    def _calculate_keyword_coverage_components(self, keywords_a_set: set[str], paragraph_b: str) -> dict[str, Any]:
+        tokens_b = tuple(self._preprocess_text(paragraph_b, frozenset(self.stop_words)))
+        return self._calculate_keyword_coverage_components_from_tokens(keywords_a_set, tokens_b)
+
     def find_matches_and_score(self, paragraph_a: str, paragraph_b: str) -> MatcherScores:
-        vocab_cosine_score = self._calculate_vocab_cosine(paragraph_a, paragraph_b)
-        keywords_a = self._extract_keywords_from_a(paragraph_a)
+        stop_words = frozenset(self.stop_words)
+        tokens_a = tuple(self._preprocess_text(paragraph_a, stop_words))
+        tokens_b = tuple(self._preprocess_text(paragraph_b, stop_words))
+        vocab_cosine_score = self._calculate_vocab_cosine_from_tokens(tokens_a, tokens_b)
+        keywords_a = self._extract_keywords_from_tokens(tokens_a)
         coverage = {"matched_keywords": [], "matched_keyword_count": 0, "keyword_coverage_score": 0.0}
         if keywords_a:
-            coverage = self._calculate_keyword_coverage_components(keywords_a, paragraph_b)
+            coverage = self._calculate_keyword_coverage_components_from_tokens(keywords_a, tokens_b)
 
         keyword_scores = KeywordMatcherScore(
             keywords_from_a_count=len(keywords_a),

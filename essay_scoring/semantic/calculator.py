@@ -182,6 +182,8 @@ class SemanticCosineSimilarity:
         text1: str,
         text2: str,
         metrics_to_calculate: list[str] | None = None,
+        *,
+        precomputed_emb2: torch.Tensor | None = None,
     ) -> SimilarityScores | None:
         """Calculate the requested semantic metrics for two texts."""
 
@@ -198,7 +200,7 @@ class SemanticCosineSimilarity:
 
         try:
             emb1 = self._get_aggregated_embedding(text1)
-            emb2 = self._get_aggregated_embedding(text2)
+            emb2 = precomputed_emb2 if precomputed_emb2 is not None else self._get_aggregated_embedding(text2)
             if emb1 is None or emb2 is None:
                 logger.error("Could not generate valid embeddings for one or both texts.")
                 return None

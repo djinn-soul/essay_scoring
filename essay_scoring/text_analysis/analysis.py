@@ -19,6 +19,7 @@ from essay_scoring.text_analysis.models import (
 from essay_scoring.text_analysis.plagiarism import (
     calculate_overlap_coefficient,
     calculate_sorensen_dice_coefficient,
+    compute_plagiarism_score_from_tokens,
     compute_plagiarism_score_fast,
     get_char_by_char_equality_optimized,
 )
@@ -35,6 +36,8 @@ def run_single_pair_text_analysis(
     inputs: SinglePairAnalysisInput,
     existing_graph: nx.Graph | None = None,
     spacy_nlp_model: object | None = None,
+    preprocessed_student_sw_tokens: tuple[str, ...] | None = None,
+    preprocessed_model_sw_tokens: tuple[str, ...] | None = None,
 ) -> SinglePairAnalysisResult:
     """Run the active single-pair analysis path used by essay scoring."""
 
@@ -71,7 +74,14 @@ def run_single_pair_text_analysis(
         )
 
     sw_config = SmithWatermanConfig(k=inputs.plagiarism_k, window_radius=inputs.plagiarism_window_radius)
-    results.plagiarism_score = compute_plagiarism_score_fast(inputs.student_text, inputs.model_answer, config=sw_config)
+    if preprocessed_student_sw_tokens is not None and preprocessed_model_sw_tokens is not None:
+        results.plagiarism_score = compute_plagiarism_score_from_tokens(
+            list(preprocessed_student_sw_tokens),
+            list(preprocessed_model_sw_tokens),
+            config=sw_config,
+        )
+    else:
+        results.plagiarism_score = compute_plagiarism_score_fast(inputs.student_text, inputs.model_answer, config=sw_config)
     results.overlap_coefficient = calculate_overlap_coefficient(inputs.student_text, inputs.model_answer)
     results.dice_coefficient = calculate_sorensen_dice_coefficient(inputs.student_text, inputs.model_answer)
     results.char_equality_score = get_char_by_char_equality_optimized(inputs.student_text, inputs.model_answer)
